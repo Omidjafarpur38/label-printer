@@ -148,7 +148,7 @@ internal sealed class UpdateService : IDisposable
 
         Set(UpdateStatus.Installing, "نصب شروع شد؛ برنامه چند ثانیه دیگر دوباره باز می‌شود.");
         _log.Write("starting installer for " + offer.Version);
-        if (!_platform.LaunchInstaller(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /UPDATE=1"))
+        if (!_platform.LaunchInstaller(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /UPDATE=1"))
         {
             Set(UpdateStatus.Failed, "اجرای نصب‌کننده ممکن نشد.");
             return new(false, Message);

@@ -27,4 +27,11 @@ Please read before installing.
    proof that a label was printed. Jobs whose outcome is unknown are never sent
    again automatically.
 
+7. Privacy: the program sends the server only what pairing and printing need (a one-time pairing code, a random install id,
+   the computer name you type, the program and Windows build numbers, the one printer you select, and job states). It has no
+   analytics, reads none of your files and talks to no third party. Details: privacy.md in the installation folder.
+
+8. Antivirus: do not switch off your antivirus. If it blocks the file, compare the SHA-256, then report a false positive to the
+   vendor. Details and system requirements: antivirus-and-requirements.md in the installation folder.
+
 See setup-guide.md in the installation folder after installing.

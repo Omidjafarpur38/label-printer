@@ -5,7 +5,7 @@
 - When one exists, a banner appears at the top of the control window: "نسخه‌ی جدید X آماده است" with **Install and
   update** and **Later**. Tab 3 has an "Update" card with the last check and a "Check now" button.
 - **Nothing is downloaded or installed until the user presses the button and confirms.** After confirming, the
-  program downloads the installer, verifies it, starts it silently, and the installer stops the agent the same
+  program downloads the installer, verifies it, starts it with a progress window (`/SILENT`, not hidden), and the installer stops the agent the same
   graceful way every upgrade does (so no submission is cut), replaces the files and opens the window again.
   Settings, pairing, printer choice and the job journal are kept. The autostart choice is kept.
 
@@ -31,7 +31,13 @@ channel has its own signature, independent of Windows' publisher signature:
 A stolen web server or a compromised download link therefore cannot push code to the PCs; only whoever holds the
 private key can. Keep that key out of the repository, out of chat and out of logs.
 
-## One-time key creation (owner)
+## Key status
+Key #1 was created on 2026-11-28 and its public half is in `TrustedKeys.cs`. The private half was handed to the owner as a
+file and must live only in the repository secret `UPDATE_SIGNING_KEY` plus an offline backup. **Until that secret is set, releases
+carry no update manifest** and installed copies see "no update". Versions before the one that first contains this key
+cannot verify anything and must be updated by hand once.
+
+## One-time key creation (owner) — only needed to replace or rotate the key
 Needs a PC with the .NET 10 SDK.
 
 1. In a clone of this repository:
