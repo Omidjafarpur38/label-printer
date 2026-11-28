@@ -19,12 +19,16 @@
 </header>
 <main>
   <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
+  <section id="update-banner" class="banner ok update" role="status" aria-live="polite" hidden>
+    <div class="up-text"><b>نسخه‌ی جدید <bdi dir="ltr" id="up-ver"></bdi> آماده است.</b> <span id="up-notes" class="muted small"></span> <span id="up-busy" class="small"></span></div>
+    <div class="up-acts"><button id="btn-up-install" class="btn" type="button">نصب و به‌روزرسانی</button> <button id="btn-up-later" class="btn secondary" type="button">بعداً</button></div>
+  </section>
   <section id="toast" class="toast" role="status" aria-live="polite" hidden></section>
 
   <nav class="tabs" role="tablist" aria-label="بخش‌های برنامه">
     <button class="tab" role="tab" id="tab-connect" data-tab="connect" aria-controls="panel-connect"><span class="num">۱</span> اتصال <span class="tick" id="tick-connect" hidden>✓</span></button>
     <button class="tab" role="tab" id="tab-printer" data-tab="printer" aria-controls="panel-printer"><span class="num">۲</span> چاپگر <span class="tick" id="tick-printer" hidden>✓</span></button>
-    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control"><span class="num">۳</span> کنترل و کارها</button>
+    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control"><span class="num">۳</span> گزارش چاپ و کنترل</button>
     <button class="tab" role="tab" id="tab-guide" data-tab="guide" aria-controls="panel-guide">راهنما</button>
   </nav>
 
@@ -68,6 +72,19 @@
   </div>
 
   <div class="panel" role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+  <section class="card" id="card-jobs">
+    <h2>گزارش چاپ <span id="outbox" class="muted"></span></h2>
+    <div class="stats" id="stats" aria-live="polite">
+      <div class="stat"><b id="st-wait">۰</b><span>در انتظار</span></div>
+      <div class="stat"><b id="st-queue">۰</b><span>در صف ویندوز</span></div>
+      <div class="stat ok"><b id="st-done">۰</b><span>چاپ‌شده</span></div>
+      <div class="stat bad"><b id="st-bad">۰</b><span>ناموفق / نامعلوم</span></div>
+    </div>
+    <ul class="jobs" id="jobs" aria-label="فهرست کارهای چاپ"></ul>
+    <p id="no-jobs" class="muted empty">هنوز کاری نیامده است. وقتی از سامانه چاپ بزنید، اینجا دیده می‌شود.</p>
+    <p class="muted small">«به صف ویندوز رفت» یعنی ویندوز کار را گرفته؛ تضمین نمی‌کند لیبل بیرون آمده باشد. کار «نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود؛ چاپ دوباره فقط از سامانه و به‌صورت کار جدید انجام می‌شود.</p>
+  </section>
+
   <section class="card" id="card-control">
     <h2>کنترل</h2>
     <div class="row wrap">
@@ -81,18 +98,13 @@
     </div>
   </section>
 
-  <section class="card" id="card-jobs">
-    <h2>گزارش چاپ <span id="outbox" class="muted"></span></h2>
-    <div class="stats" id="stats" aria-live="polite">
-      <div class="stat"><b id="st-wait">۰</b><span>در انتظار</span></div>
-      <div class="stat"><b id="st-queue">۰</b><span>در صف ویندوز</span></div>
-      <div class="stat ok"><b id="st-done">۰</b><span>چاپ‌شده</span></div>
-      <div class="stat bad"><b id="st-bad">۰</b><span>ناموفق / نامعلوم</span></div>
-    </div>
-    <ul class="jobs" id="jobs" aria-label="فهرست کارهای چاپ"></ul>
-    <p id="no-jobs" class="muted empty">هنوز کاری نیامده است. وقتی از سامانه چاپ بزنید، اینجا دیده می‌شود.</p>
-    <p class="muted small">«به صف ویندوز رفت» یعنی ویندوز کار را گرفته؛ تضمین نمی‌کند لیبل بیرون آمده باشد. کار «نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود؛ چاپ دوباره فقط از سامانه و به‌صورت کار جدید انجام می‌شود.</p>
+  <section class="card" id="card-update">
+    <h2>به‌روزرسانی</h2>
+    <p id="up-line" class="muted"></p>
+    <button id="btn-up-check" class="btn secondary" type="button">بررسی نسخه‌ی تازه</button>
+    <p class="muted small">برنامه خودش گاهی نسخه‌ی تازه را بررسی می‌کند و فقط خبر می‌دهد. چیزی بدون تأیید شما نصب نمی‌شود. نسخه‌ی تازه فقط وقتی قبول می‌شود که امضای رسمی سازنده را داشته باشد.</p>
   </section>
+
 
   <details class="card">
     <summary>گزارش رویدادها</summary>
@@ -137,7 +149,7 @@
     <h3>قدم ۴ — آزمون</h3>
     <ol>
       <li>از سامانه فقط یک کار آزمایشی با یک نسخه بفرستید.</li>
-      <li>در تب «۳ کنترل و کارها» وضعیت را ببینید. «به صف ویندوز رفت» یعنی ویندوز کار را گرفته، نه اینکه لیبل بیرون آمده. لیبل را خودتان بررسی کنید.</li>
+      <li>در تب «۳ گزارش چاپ و کنترل» وضعیت را ببینید. «به صف ویندوز رفت» یعنی ویندوز کار را گرفته، نه اینکه لیبل بیرون آمده. لیبل را خودتان بررسی کنید.</li>
     </ol>
 
     <h3>کارهای روزمره</h3>
