@@ -125,9 +125,9 @@ jobs:
             exit 0
           fi
           notes="$(awk '/^## What is new/{f=1;next} /^## /{f=0} f&&/^- /{print}' "docs/releases/$v.md" | head -3 | sed 's/\*\*//g; s/`//g' | tr '\n' ' ' | cut -c1-380)"
-          dotnet run tools/update/sign-update.cs -- sign --installer "dist/${{ needs.installer.outputs.installer-name }}" --version "$v" --out dist/update --notes "$notes"
+          dotnet run --no-cache tools/update/sign-update.cs -- sign --installer "dist/${{ needs.installer.outputs.installer-name }}" --version "$v" --out dist/update --notes "$notes"
           # The pair must verify against the key built into the program, or installed copies would ignore it.
-          dotnet run tools/update/sign-update.cs -- verify --dir dist/update
+          dotnet run --no-cache tools/update/sign-update.cs -- verify --dir dist/update
       - name: Create the prerelease
         env:
           GH_TOKEN: ${{ github.token }}

@@ -53,6 +53,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "..\docs\setup-guide.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\recovery.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\privacy.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\antivirus-and-requirements.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\installer-notice.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 

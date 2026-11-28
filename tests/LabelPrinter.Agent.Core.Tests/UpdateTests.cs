@@ -214,7 +214,7 @@ public sealed class UpdateFlowTests : IDisposable
         var (path, args) = _b.Platform.Installers.Single();
         Check.True(path.StartsWith(Path.Combine(_b.Dir, "update"), StringComparison.Ordinal), "installer lives in the data directory's update folder: " + path);
         Check.True(File.ReadAllBytes(path).AsSpan().SequenceEqual(_installer), "bytes are the signed ones");
-        Check.True(args.Contains("/VERYSILENT") && args.Contains("/UPDATE=1") && args.Contains("/NORESTART"), "silent upgrade arguments: " + args);
+        Check.True(args.Contains("/SILENT") && !args.Contains("/VERYSILENT") && args.Contains("/UPDATE=1") && args.Contains("/NORESTART"), "upgrade arguments show progress (not hidden): " + args);
         Check.Equal(UpdateStatus.Installing, svc.Status, "installing");
     }
 
