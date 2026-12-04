@@ -24,21 +24,27 @@ public sealed class JournalLockedException(string path, Exception inner)
 
 public sealed class FileJournalStore : IJournalStore
 {
+    private readonly FileStream _lock;
     private readonly FileStream _fs;
 
     /// <summary>
-    /// Opens the single-writer handle while allowing read-only sharing. On Windows that still blocks another writer;
-    /// read-only snapshot readers can open the file. On Unix .NET takes an advisory lock that only other cooperating (.NET) openers honour.
+    /// The single-writer guarantee is an exclusive handle on a companion ".lock" file: on Windows that denies a second
+    /// opener outright, and on Unix .NET maps <see cref="FileShare.None"/> to an exclusive advisory lock. The journal itself
+    /// is opened with <see cref="FileShare.Read"/> so read-only snapshot and health readers can open it while the writer lives.
     /// </summary>
     public FileJournalStore(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        FileStream? lockHandle = null;
         try
         {
+            lockHandle = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1, FileOptions.None);
             _fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1, FileOptions.None);
+            _lock = lockHandle;
         }
         catch (IOException ex) when (ex is not FileNotFoundException and not DirectoryNotFoundException)
         {
+            lockHandle?.Dispose();
             throw new JournalLockedException(path, ex);
         }
     }
@@ -61,7 +67,11 @@ public sealed class FileJournalStore : IJournalStore
 
     public void Truncate(long length) => _fs.SetLength(length);
 
-    public void Dispose() => _fs.Dispose();
+    public void Dispose()
+    {
+        _fs.Dispose();
+        _lock.Dispose();
+    }
 }
 
 public sealed class FileBlobStore : IBlobStore
