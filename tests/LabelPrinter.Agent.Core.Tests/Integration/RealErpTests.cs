@@ -342,4 +342,93 @@ public sealed class RealErpTests
         Check.True(runner.RunOnce() is null, "runner keeps running");
         Check.True(runner.LastDelay >= TimeSpan.FromSeconds(5), "and waits instead of retrying at once: " + runner.LastDelay);
     }
+
+    /// <summary>
+    /// Reprint is a server-authorised, explicit, idempotent NEW job linked to the original; the agent only ever sees an ordinary
+    /// envelope. Unauthorised variants are refused by the server before any job exists. Fake spooler: not physical evidence.
+    /// </summary>
+    [Test] public void ReprintIsAnExplicitIdempotentLinkedNewJobAndUnauthorisedOnesAreRefused()
+    {
+        var a = PairedAgent.Shared();
+        var original = a.TestPrint();
+        a.Runner.RunOnce();
+        a.Ledger.ConfirmCompleted(original, new Evidence(Evidence.SpoolerReportedComplete, "synthetic"));
+        a.Sync.RunCycle();
+        Check.Equal(1, a.Spooler.Submissions.Count, "the original was submitted once");
+
+        string Refused(JsonObject body)
+        {
+            try { TestErp.UserCall(HttpMethod.Post, $"/jobs/{original:D}/reprint", body); } catch (InvalidOperationException ex) { return ex.Message; }
+            return "ACCEPTED";
+        }
+        var key = "rp-" + Guid.NewGuid().ToString("N");
+        Check.True(Refused(new JsonObject { ["confirm"] = false, ["reason"] = "torn label", ["idempotencyKey"] = key }).Contains("422"), "no explicit confirmation → 422");
+        Check.True(Refused(new JsonObject { ["confirm"] = true, ["reason"] = "   ", ["idempotencyKey"] = key }).Contains("422"), "no reason → 422");
+        Check.True(Refused(new JsonObject { ["confirm"] = true, ["reason"] = "torn label" }).Contains("422"), "no unique request id → 422");
+        Check.Equal(1, a.Spooler.Submissions.Count, "refused requests created nothing");
+
+        // Without a user token the server must refuse: the agent credential is not a user and cannot reprint.
+        using (var anon = new HttpClient { BaseAddress = new Uri(TestErp.Origin) })
+        using (var req = new HttpRequestMessage(HttpMethod.Post, $"/api/label-print/jobs/{original:D}/reprint") { Content = new StringContent("{}", Encoding.UTF8, "application/json") })
+        {
+            req.Headers.Add("X-Client-Request-Id", Guid.NewGuid().ToString("D"));
+            using var res = anon.Send(req);
+            Check.Equal(401, (int)res.StatusCode, "no user token → 401");
+        }
+        using (var asAgent = new HttpClient { BaseAddress = new Uri(TestErp.Origin) })
+        using (var req = new HttpRequestMessage(HttpMethod.Post, $"/api/label-print/jobs/{original:D}/reprint") { Content = new StringContent("{}", Encoding.UTF8, "application/json") })
+        {
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "lpa1_" + new string('A', 22) + "." + new string('B', 43));
+            req.Headers.Add("X-Client-Request-Id", Guid.NewGuid().ToString("D"));
+            using var res = asAgent.Send(req);
+            Check.True((int)res.StatusCode is 401 or 403, "an agent-style credential cannot reprint");
+        }
+
+        var body = new JsonObject { ["confirm"] = true, ["reason"] = "label torn at the end of the roll", ["idempotencyKey"] = key };
+        var first = TestErp.UserCall(HttpMethod.Post, $"/jobs/{original:D}/reprint", body);
+        var second = TestErp.UserCall(HttpMethod.Post, $"/jobs/{original:D}/reprint", body); // the double click
+        var reprintId = Guid.Parse(first["job"]!["id"]!.GetValue<string>());
+        Check.Equal(reprintId, Guid.Parse(second["job"]!["id"]!.GetValue<string>()), "double click: the same request id yields the same single job");
+        Check.True(reprintId != original, "a reprint is a new job");
+
+        a.Runner.RunOnce();
+        var env = a.Ledger.Find(reprintId)!.Envelope;
+        Check.Equal(original, env.ReprintOf!.Value, "the envelope links the reprint to the original");
+        Check.Equal(2, a.Spooler.Submissions.Count, "exactly one more submission for the explicit reprint, none for the double click");
+    }
+
+    /// <summary>
+    /// Several simultaneous claim requests from one agent over real HTTP against the real backend on real PostgreSQL (multiple
+    /// connections): the job must be delivered exactly once. This is an agent-side observation through the API; it does NOT
+    /// replace the ERP's own pending multi-connection test of SKIP LOCKED (handoff §6).
+    /// </summary>
+    [Test] public void SimultaneousClaimsDeliverTheJobExactlyOnce()
+    {
+        var a = PairedAgent.Shared();
+        var id = a.TestPrint();
+        var results = Enumerable.Range(0, 6).Select(_ => Task.Run(() => a.Http.Claim(1))).ToArray();
+        Task.WaitAll(results);
+        var deliveries = results.Sum(t => t.Result.Jobs.Count(j => j.JobId == id));
+        Check.Equal(1, deliveries, "one delivery across six simultaneous claims");
+    }
+
+    /// <summary>
+    /// Handoff §5: reprinting an original that is still in flight must be refused with 409 REPRINT_IN_PROGRESS. The handoff states
+    /// the guard exists only in an uncommitted ERP change, so against a ref without it this test reports SKIPPED (never passed).
+    /// </summary>
+    [Test] public void ReprintOfAnInFlightJobIsRefusedByTheErpGuard()
+    {
+        var a = PairedAgent.Shared();
+        var original = a.TestPrint(); // still queued = in flight
+        try
+        {
+            TestErp.UserCall(HttpMethod.Post, $"/jobs/{original:D}/reprint", new JsonObject { ["confirm"] = true, ["reason"] = "probe", ["idempotencyKey"] = "rp-" + Guid.NewGuid().ToString("N") });
+        }
+        catch (InvalidOperationException ex)
+        {
+            Check.True(ex.Message.Contains("409") && ex.Message.Contains("REPRINT_IN_PROGRESS"), "refusal must be 409 REPRINT_IN_PROGRESS, got: " + ex.Message);
+            return;
+        }
+        throw new SkipException("this ERP ref accepts a reprint of an in-flight job: the REPRINT_IN_PROGRESS guard is not in it (handoff: uncommitted ERP change)");
+    }
 }

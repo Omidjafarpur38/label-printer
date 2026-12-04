@@ -1,6 +1,6 @@
 # Privacy (what the program does with data)
 
-Label Printer Agent prints labels that your ERP sends to one printer you choose. This page says exactly what data it
+Flow Print prints labels that your ERP sends to one printer you choose. This page says exactly what data it
 handles. The same summary (in Persian) is inside the program: tab "راهنما", section "حریم خصوصی".
 
 ## What is sent to the server

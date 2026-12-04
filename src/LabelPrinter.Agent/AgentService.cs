@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using LabelPrinter.Agent.Core;
 using LabelPrinter.Agent.Core.Contracts;
 using LabelPrinter.Agent.Core.Erp;
@@ -6,6 +7,7 @@ using LabelPrinter.Agent.Core.Jobs;
 using LabelPrinter.Agent.Core.Journal;
 using LabelPrinter.Agent.Core.Runtime;
 using LabelPrinter.Agent.Core.Spooling;
+using LabelPrinter.Agent.Core.Updates;
 
 namespace LabelPrinter.Agent;
 
@@ -35,6 +37,9 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     private volatile bool _paused;
     private volatile bool _erpReachable = true;
     private DateTimeOffset? _lastCleanAt;
+    private JournalHealth? _journalHealth; // written by Start under _gate, read by the reporter: a stale read only delays a report by one tick
+    private volatile UiHealth _ui = UiHealth.NotApplicable;
+    private HealthReporter? _health;
 
     /// <summary>Update check/install (docs/auto-update.md). Replaceable before start, for tests.</summary>
     public UpdateService Updates { get; internal set; } = new(host, platform, log, UpdateOptions.Production());
@@ -48,6 +53,38 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     public DateTimeOffset? LastCleanAt => _lastCleanAt;
     public JobLedger? Ledger => _ledger;
     public bool WorkerAlive => _thread is { IsAlive: true };
+    /// <summary>How often the post-update health report is refreshed while an update of this version is open (docs/flow-print/update-rollback.md).</summary>
+    public TimeSpan HealthInterval { get; init; } = HealthReporter.DefaultInterval;
+    internal HealthReporter Health => _health ??= new HealthReporter(this, clock);
+
+    /// <summary>The control window's server reports whether it started, so a window that cannot start counts as a binary fault after an update.</summary>
+    public void ReportUi(bool started) => _ui = started ? UiHealth.Ok : UiHealth.Failed;
+
+    /// <summary>
+    /// The facts the update guard judges. Binary health (journal readable, settings readable, credential store readable, UI, worker not crashed)
+    /// is kept apart from the environment (printer, ERP, whether the ERP accepts the credential), which is reported but never counts against an update.
+    /// </summary>
+    internal HealthReport BuildHealth(DateTimeOffset now, DateTimeOffset startedAt, int okCycles, string? exit)
+    {
+        var (fault, printer, rejected) = HealthReporter.Classify(_state);
+        var journal = _ledger is not null ? JournalHealth.Ok : _journalHealth ?? JournalProbe.Check(host.JournalPath);
+        var settingsOk = true;
+        try { AgentSettings.Load(host.DataDir); } catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { settingsOk = false; }
+        var credential = CredentialStoreHealth.NotPaired;
+        try
+        {
+            var identities = host.Identities();
+            if (identities.Load() is not null) { _ = identities.Current(); credential = CredentialStoreHealth.Ok; }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { credential = CredentialStoreHealth.Unreadable; }
+        return new HealthReport
+        {
+            Version = AgentHost.Version, Pid = Environment.ProcessId, At = now, StartedAt = startedAt,
+            Journal = journal, SettingsReadable = settingsOk, Credential = credential, Ui = _ui, WorkerFailed = fault,
+            Worker = _state.ToString(), Printer = printer, ErpReachable = _erpReachable, CredentialRejected = rejected,
+            OkCycles = okCycles, Exit = exit,
+        };
+    }
 
     public AgentIdentity? Identity() => Directory.Exists(host.DataDir) ? host.Identities().Load() : null;
     public string? CredentialKeyId() => Directory.Exists(host.DataDir) ? host.Identities().Current()?.KeyId : null;
@@ -72,6 +109,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     /// <summary>Starts the worker if everything it needs is in place. Idempotent.</summary>
     public WorkerState Start()
     {
+        Health.Start(HealthInterval); // no-op unless an update of this version is open
         lock (_gate)
         {
             if (_thread is { IsAlive: true }) return _state;
@@ -90,15 +128,18 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             {
                 ledger = JobLedger.Open(new FileJournalStore(host.JournalPath), new FileBlobStore(host.PayloadDir), identity.AgentId, identity.Origin, clock, Guid.NewGuid, out var recovery);
                 log.Write($"journal opened: {recovery.RecordsReplayed} records, torn bytes {recovery.TornBytesDiscarded}, marked unknown {recovery.MarkedUnknown.Count}, resumable {recovery.Resumable.Count}");
+                _journalHealth = JournalHealth.Ok;
             }
-            catch (JournalLockedException) { return Set(WorkerState.JournalLocked, "نمونه‌ی دیگری از برنامه در حال اجراست."); }
+            catch (JournalLockedException) { _journalHealth = JournalHealth.Locked; return Set(WorkerState.JournalLocked, "نمونه‌ی دیگری از برنامه در حال اجراست."); }
             catch (JournalCorruptException ex)
             {
+                _journalHealth = ex.UnsupportedVersion ? JournalHealth.UnsupportedFormat : JournalHealth.Corrupt;
                 log.Write("journal is corrupt and was not opened: " + ex.Message);
                 return Set(WorkerState.JournalProblem, "پرونده‌ی ثبت کارها خراب است و برنامه چاپ نمی‌کند. راهنمای «recovery.md» را ببینید.");
             }
             catch (JournalMismatchException ex)
             {
+                _journalHealth = JournalHealth.Ok; // readable, but it belongs to another ERP: the data's problem, not the program's
                 log.Write("journal refused: " + ex.Message);
                 return Set(WorkerState.JournalProblem, "پرونده‌ی ثبت کارها متعلق به اتصال یا سرور دیگری است و استفاده نمی‌شود. راهنمای «recovery.md» را ببینید.");
             }
@@ -335,5 +376,5 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         return new(true, enabled ? "از این به بعد با ورود به ویندوز بدون پنجره اجرا می‌شود." : "اجرا با ویندوز خاموش شد.");
     }
 
-    public void Dispose() { StopWorker(); Updates.Dispose(); }
+    public void Dispose() { StopWorker(); Updates.Dispose(); _health?.Dispose(); }
 }

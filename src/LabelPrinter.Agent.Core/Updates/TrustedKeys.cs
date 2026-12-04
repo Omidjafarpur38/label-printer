@@ -15,5 +15,18 @@ public static class TrustedKeys
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElxvriK8k58q7HtQLVAbg01zsM7YZjjDeNHdBg0Gdhx4JeRQI0QwQFIMhBRQIvTyP4f7uOyyXBA710mRUbarGgg==",
     ];
 
+    /// <summary>
+    /// flow-release/1 anchors (Ed25519, base64 DER SubjectPublicKeyInfo), one list per channel and never shared between
+    /// channels. EMPTY until the owner supplies the Flow Print production public keys: with no anchor the updater is off
+    /// and says so. The contract's TEST key (fingerprint 130524219c03…) must never appear here
+    /// (<c>ReleaseContractTests.ProductionAnchorsNeverContainTheTestKey</c>).
+    /// </summary>
+    public static readonly string[] FlowBetaSpkiBase64 = [];
+    public static readonly string[] FlowStableSpkiBase64 = [];
+
+    public static IReadOnlyList<byte[]> FlowAnchors(string channel) =>
+        [.. (channel switch { "beta" => FlowBetaSpkiBase64, "stable" => FlowStableSpkiBase64, _ => [] }).Select(Convert.FromBase64String)];
+
+    /// <summary>Legacy ECDSA anchors: used only by the bridge tooling that signs the manifest old 0.2.x programs read.</summary>
     public static IReadOnlyList<byte[]> Parsed() => [.. SpkiBase64.Select(Convert.FromBase64String)];
 }

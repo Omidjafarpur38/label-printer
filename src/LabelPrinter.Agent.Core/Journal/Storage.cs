@@ -1,6 +1,6 @@
 namespace LabelPrinter.Agent.Core.Journal;
 
-/// <summary>Exclusive handle on the journal file. Holding an instance is the single-writer guarantee.</summary>
+/// <summary>Single-writer journal file; other read-only readers may share it. Holding an instance is the single-writer guarantee.</summary>
 public interface IJournalStore : IDisposable
 {
     byte[] ReadAll();
@@ -27,15 +27,15 @@ public sealed class FileJournalStore : IJournalStore
     private readonly FileStream _fs;
 
     /// <summary>
-    /// Opens with FileShare.None. On Windows that is a mandatory share-mode lock. On Unix .NET takes an advisory
-    /// lock that only other cooperating (.NET) openers honour.
+    /// Opens the single-writer handle while allowing read-only sharing. On Windows that still blocks another writer;
+    /// read-only snapshot readers can open the file. On Unix .NET takes an advisory lock that only other cooperating (.NET) openers honour.
     /// </summary>
     public FileJournalStore(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         try
         {
-            _fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1, FileOptions.None);
+            _fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1, FileOptions.None);
         }
         catch (IOException ex) when (ex is not FileNotFoundException and not DirectoryNotFoundException)
         {

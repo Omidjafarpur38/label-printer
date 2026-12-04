@@ -4,9 +4,42 @@ using LabelPrinter.Agent.Core.Updates;
 
 namespace LabelPrinter.Agent;
 
-internal sealed record UpdateOptions(Uri BaseUri, IReadOnlyList<byte[]> Keys, string CurrentVersion, TimeSpan FirstCheckDelay, TimeSpan CheckInterval)
+/// <param name="Keys">Ed25519 anchors (DER SPKI) for THIS channel only; empty = updater off.</param>
+internal sealed record UpdateOptions(Uri BaseUri, IReadOnlyList<byte[]> Keys, string CurrentVersion, TimeSpan FirstCheckDelay, TimeSpan CheckInterval, string Channel = UpdateOptions.DefaultChannel,
+    string? AppDir = null, Func<string, long>? FreeBytes = null)
 {
-    public static UpdateOptions Production() => new(new Uri(Redactor.DefaultOrigin), TrustedKeys.Parsed(), AgentHost.Version, TimeSpan.FromSeconds(45), TimeSpan.FromHours(6));
+    /// <summary>Experimental prereleases ship on the contract's "beta" channel; a stable build must set "stable" and its own key.</summary>
+    public const string DefaultChannel = "beta";
+    public static UpdateOptions Production()
+    {
+#if LP_UPDATE_TEST
+        if (FromTestEnvironment(Environment.GetEnvironmentVariable) is { } test) return test;
+#endif
+        return new(new Uri(Redactor.DefaultOrigin), TrustedKeys.FlowAnchors(DefaultChannel), AgentHost.Version, TimeSpan.FromSeconds(45), TimeSpan.FromHours(6));
+    }
+
+#if LP_UPDATE_TEST
+    /// <summary>True only in a disposable TEST build; never in a build that ships (a test asserts it).</summary>
+    public const bool TestBuild = true;
+
+    /// <summary>
+    /// TEST BUILD ONLY. Lets the Windows update/rollback rehearsal point the updater at a loopback host with a disposable public key.
+    /// Honoured only when ALL hold: the build defines LP_UPDATE_TEST, the program version contains "-uptest", the origin is plain-http loopback,
+    /// and exactly one Ed25519 public key (base64 DER SPKI) is given. Anything else returns null and the normal (disabled) options apply.
+    /// </summary>
+    public static UpdateOptions? FromTestEnvironment(Func<string, string?> env)
+    {
+        if (!AgentHost.Version.Contains("-uptest", StringComparison.Ordinal)) return null;
+        if (env("LPAGENT_TEST_UPDATE_ORIGIN") is not { Length: > 0 } origin || env("LPAGENT_TEST_UPDATE_ANCHOR_B64") is not { Length: > 0 } anchor) return null;
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp || !uri.IsLoopback) return null;
+        byte[] spki;
+        try { spki = Convert.FromBase64String(anchor); } catch (FormatException) { return null; }
+        if (Ed25519.RawFromSpki(spki) is null) return null;
+        return new UpdateOptions(uri, [spki], AgentHost.Version, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30));
+    }
+#else
+    public const bool TestBuild = false;
+#endif
 }
 
 internal enum UpdateStatus { Disabled, Idle, Checking, UpToDate, Available, Downloading, Installing, Failed }
@@ -47,13 +80,21 @@ internal sealed class UpdateService : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("LabelPrinterAgent/" + options.CurrentVersion);
         _status = UpdateStatus.Idle;
         if (options.Keys.Count == 0) { _status = UpdateStatus.Disabled; _message = "به‌روزرسانی خودکار هنوز فعال نشده است."; }
+        // An update that did not stick is shown for a week, so nobody has to wonder why the version number is the old one.
+        if (UpdateOutcomes.Read(host.DataDir) is { State: UpdateState.RolledBack or UpdateState.RollbackBlocked } o && TimeProvider.System.GetUtcNow() - o.At < TimeSpan.FromDays(7))
+        {
+            _message = o.State == UpdateState.RolledBack
+                ? $"به‌روزرسانی به نسخه‌ی {o.ToVersion} سالم راه نیفتاد؛ نسخه‌ی قبلی ({o.FromVersion}) بازگردانده شد. کارهای چاپ دست‌نخورده‌اند. دلیل: {o.Reason}"
+                : $"به‌روزرسانی به نسخه‌ی {o.ToVersion} مشکل داشت و بازگردانی خودکار ممکن نبود ({o.Reason}). با پشتیبانی تماس بگیرید؛ کارهای چاپ دست‌نخورده‌اند.";
+            if (_status == UpdateStatus.Idle) _status = UpdateStatus.Failed;
+        }
     }
 
     public UpdateStatus Status { get { lock (_gate) return _status; } }
     public UpdateOffer? Offer { get { lock (_gate) return _offer; } }
     public string Message { get { lock (_gate) return _message; } }
     public DateTimeOffset? CheckedAt { get { lock (_gate) return _checkedAt; } }
-    private string UpdateDir => Path.Combine(_host.DataDir, "update");
+    private string UpdateDir => Path.Combine(_host.DataDir, "update-downloads");
 
     public void Start()
     {
@@ -89,17 +130,28 @@ internal sealed class UpdateService : IDisposable
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-            var manifest = Fetch("agent-update.json", UpdateManifest.MaxManifestBytes, cts.Token);
-            var sigText = Fetch("agent-update.sig", UpdateManifest.MaxSignatureTextBytes, cts.Token);
-            byte[] sig;
-            try { sig = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(sigText).Trim()); }
-            catch (FormatException) { throw new UpdateRejectedException("SIGNATURE_FORMAT", "signature is not base64"); }
-            var offer = UpdateManifest.Verify(manifest, sig, _options.Keys, _options.CurrentVersion);
+            var manifest = Fetch(FlowRelease.ManifestFileName(_options.Channel), FlowRelease.MaxManifestBytes, cts.Token);
+            var sigText = Fetch(FlowRelease.SignatureFileName(_options.Channel), UpdateManifest.MaxSignatureTextBytes, cts.Token);
+            var policy = new FlowPolicy(FlowRelease.Product, _options.Channel, FlowRelease.Architecture, _options.CurrentVersion,
+                Environment.OSVersion.Version.ToString(3), false, new Uri(_options.BaseUri, Dir + FlowRelease.ManifestFileName(_options.Channel)), _options.BaseUri.IsLoopback);
+            var m = FlowRelease.VerifyManifest(manifest, System.Text.Encoding.ASCII.GetString(sigText), _options.Keys, policy);
+            var file = FlowRelease.ArtifactName(m.Version);
+            var art = FlowRelease.RequireArtifact(m, file);
+            if (art.Size > UpdateManifest.MaxInstallerBytes) throw new UpdateRejectedException("BAD_SIZE", "installer larger than the cap");
+            if (AgentVersion.Parse(m.Version).CompareTo(AgentVersion.Parse(_options.CurrentVersion)) <= 0) throw new UpdateRejectedException("NOT_NEWER", "offered version is not newer");
+            if (UpdateOutcomes.Blocked(_host.DataDir).Contains(m.Version, StringComparer.Ordinal)) throw new UpdateRejectedException("ROLLED_BACK_VERSION", "this version was installed here and rolled back");
+            var issued = DateTimeOffset.TryParse(m.PublishedAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var pa) ? pa : DateTimeOffset.UtcNow;
+            var offer = new UpdateOffer(m.Version, file, art.Size, art.Sha256, issued, "", m.RevokedVersions, _options.Keys[m.AnchorIndex]);
             lock (_gate) { _offer = offer; _checkedAt = DateTimeOffset.UtcNow; _status = UpdateStatus.Available; _message = "نسخه‌ی تازه آماده‌ی نصب است."; }
             _log.Write("update available: " + offer.Version);
             return new(true, _message);
         }
-        catch (UpdateRejectedException ex) when (ex.Code == "NOT_NEWER")
+        catch (UpdateRejectedException ex) when (ex.Code == "ROLLED_BACK_VERSION")
+        {
+            lock (_gate) { _offer = null; _checkedAt = DateTimeOffset.UtcNow; _status = UpdateStatus.UpToDate; _message = "نسخه‌ی پیشنهادی قبلاً روی این کامپیوتر نصب و به‌دلیل مشکل بازگردانده شده؛ منتظر نسخه‌ی جدیدتر می‌مانیم."; }
+            return new(true, _message);
+        }
+        catch (UpdateRejectedException ex) when (ex.Code is "NOT_NEWER" or "DOWNGRADE")
         {
             lock (_gate) { _offer = null; _checkedAt = DateTimeOffset.UtcNow; _status = UpdateStatus.UpToDate; _message = "برنامه به‌روز است."; }
             return new(true, _message);
@@ -146,10 +198,34 @@ internal sealed class UpdateService : IDisposable
             return new(false, Message);
         }
 
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            var sigText = Fetch(offer.File + ".sig", UpdateManifest.MaxSignatureTextBytes, cts.Token);
+            FlowRelease.VerifyDetached(path, System.Text.Encoding.ASCII.GetString(sigText), offer.SigningKey ?? throw new UpdateRejectedException("BAD_ARTIFACT_SIGNATURE", "no anchored key"), offer.SizeBytes);
+        }
+        catch (Exception ex) when (ex is UpdateRejectedException or HttpRequestException or OperationCanceledException or IOException)
+        {
+            _log.Write("installer signature check failed: " + ((ex as UpdateRejectedException)?.Code ?? ex.GetType().Name));
+            try { File.Delete(path); } catch (IOException) { }
+            Set(UpdateStatus.Failed, "امضای فایل نصب‌کننده تأیید نشد و نصب انجام نشد.");
+            return new(false, Message);
+        }
+
+        // Nothing is replaced unless a verified backup exists and the guard is already supervising (docs/flow-print/update-rollback.md).
+        var prep = UpdateRecovery.Prepare(_host, _platform, _log, offer, path, _options, TimeProvider.System);
+        if (!prep.Ok)
+        {
+            try { File.Delete(path); } catch (IOException) { }
+            Set(UpdateStatus.Failed, prep.Message);
+            return new(false, Message);
+        }
+
         Set(UpdateStatus.Installing, "نصب شروع شد؛ برنامه چند ثانیه دیگر دوباره باز می‌شود.");
         _log.Write("starting installer for " + offer.Version);
         if (!_platform.LaunchInstaller(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /UPDATE=1"))
         {
+            UpdateRecovery.Abandon(_host, _platform, UpdateRecovery.BackupDir(_host.DataDir, _options.CurrentVersion), "INSTALLER_LAUNCH_FAILED", TimeProvider.System);
             Set(UpdateStatus.Failed, "اجرای نصب‌کننده ممکن نشد.");
             return new(false, Message);
         }

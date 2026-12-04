@@ -52,8 +52,8 @@ Check (Test-Path (Join-Path $app 'setup-guide.md')) 'setup guide installed'
 Check ((Agent @('version')).Trim() -eq $Version) "reports version $Version"
 Check (-not (Test-Path $data)) 'installing created no data (no pairing, no journal)'
 Check (-not (Get-Process LabelPrinterAgent, LabelPrinterAgentBg -ErrorAction SilentlyContinue)) 'a silent install started nothing'
-$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Label Printer Agent (experimental)'
-Check (Test-Path (Join-Path $startMenu 'Label Printer Agent.lnk')) 'Start-menu icon exists'
+$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Flow Print (experimental)'
+Check (Test-Path (Join-Path $startMenu 'Flow Print.lnk')) 'Start-menu icon exists'
 Check ((Autostart-Value) -like '*LabelPrinterAgentBg.exe" --background') 'autostart is on by default and starts without a window'
 
 Write-Host "`n== idle until configured: the control panel runs, claims and prints nothing"
@@ -89,6 +89,10 @@ Wait-Until { $agentProc.HasExited } 'the agent to exit after stop'
 Check $true 'stop closes the running agent (this is what the installer does before an upgrade)'
 Check (-not (Test-Path (Join-Path $data 'ui.json'))) 'the panel address file is removed on exit'
 
+Write-Host "`n== uninstall guard: the 'unresolved' command the uninstaller relies on"
+Agent @('unresolved') | Write-Host
+Check $true "'unresolved' reports 0 on a machine with no journal (exit 10 means jobs are open)"
+
 Write-Host "`n== console program rules"
 Agent @('selftest') | Write-Host
 & $exe run | Out-Null
@@ -102,10 +106,20 @@ Write-Host "`n== upgrade keeps data and the user's autostart choice"
 $marker = Join-Path $data 'journal.lpj'
 [IO.File]::WriteAllBytes($marker, [byte[]](1..64))
 $before = Get-ChildItem $data -Recurse -File | Where-Object { $_.Name -ne 'agent.log' -and $_.Name -ne 'ui.json' } | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object
+# SIMULATED display-name migration: stand-ins for the shortcuts a pre-rename installer left behind. This is NOT a test
+# with a real pre-rename installer (none is available to CI); the manual ticket covers that.
+$oldMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Label Printer Agent (experimental)'
+$oldDesktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Label Printer Agent.lnk'
+New-Item -ItemType Directory -Force $oldMenu | Out-Null
+Set-Content (Join-Path $oldMenu 'Label Printer Agent.lnk') 'stand-in'
+Set-Content $oldDesktop 'stand-in'
 Run-Setup $NextInstaller @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\upgrade.log")
 Check ((Agent @('version')).Trim() -eq '99.0.0-upgradetest') 'upgraded program reports the new version'
 $after = Get-ChildItem $data -Recurse -File | Where-Object { $_.Name -ne 'agent.log' -and $_.Name -ne 'ui.json' } | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object
 Check (($before -join '|') -eq ($after -join '|')) 'data folder is byte-identical after the upgrade'
+Check (-not (Test-Path $oldMenu)) 'the old-name Start-menu folder is removed by the upgrade (simulated leftovers)'
+Check (-not (Test-Path $oldDesktop)) 'the old-name desktop icon is removed by the upgrade (simulated leftovers)'
+Check (Test-Path (Join-Path $startMenu 'Flow Print.lnk')) 'the new-name Start-menu icon exists after the upgrade'
 Check ($null -eq (Autostart-Value)) 'an upgrade does not re-enable autostart that the user switched off'
 Agent @('autostart', 'enable') | Write-Host
 Check ((Autostart-Value) -like '*LabelPrinterAgentBg.exe" --background') 'autostart can be switched on again'
@@ -116,7 +130,7 @@ Run-Setup $uninstaller.FullName @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTAR
 Start-Sleep -Seconds 3
 Check (-not (Test-Path $exe)) 'program removed'
 Check ($null -eq (Autostart-Value)) 'autostart entry removed'
-Check (-not (Test-Path (Join-Path $startMenu 'Label Printer Agent.lnk'))) 'Start-menu icon removed'
+Check (-not (Test-Path (Join-Path $startMenu 'Flow Print.lnk'))) 'Start-menu icon removed'
 $kept = Get-ChildItem $data -Recurse -File | Where-Object { $_.Name -ne 'agent.log' -and $_.Name -ne 'ui.json' } | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object
 Check (($before -join '|') -eq ($kept -join '|')) 'data folder is byte-identical after a silent uninstall'
 Remove-Item $data -Recurse -Force

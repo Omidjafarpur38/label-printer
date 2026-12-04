@@ -12,12 +12,12 @@ namespace LabelPrinter.Agent;
 
 /// <summary>Size-capped text log with a short in-memory tail for the UI. Callers pass codes and ids only; no
 /// credential or payload ever reaches it.</summary>
-internal sealed class FileLog(string directory, bool echo)
+internal sealed class FileLog(string directory, bool echo, string fileName = "agent.log")
 {
     private const long MaxBytes = 1024 * 1024;
     private readonly Lock _gate = new();
     private readonly ConcurrentQueue<string> _tail = new();
-    private string LogPath => Path.Combine(directory, "agent.log");
+    private string LogPath => Path.Combine(directory, fileName);
 
     public IReadOnlyList<string> Recent(int count) => [.. _tail.TakeLast(count)];
 

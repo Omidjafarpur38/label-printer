@@ -31,7 +31,13 @@ internal static class UiHost
         service.Updates.Start(); // looks for a newer signed version; installs only when the user presses the button
         using var stop = host.CreateStopEvent();
         using var ui = new UiServer(service);
-        ui.Start();
+        try { ui.Start(); service.ReportUi(true); }
+        catch (Exception ex) when (ex is System.Net.HttpListenerException or System.Net.Sockets.SocketException or IOException or InvalidOperationException)
+        {
+            service.ReportUi(false); // reported to the update guard; the exception still ends the program as before
+            log.Write("control panel could not start: " + ex.GetType().Name);
+            throw;
+        }
         host.WriteUiInfo(new UiInfo(ui.Port, ui.Token));
         log.Write($"control panel on {ui.BaseUrl}");
         if (!background) platform.OpenWindow(ui.OpenUrl, host.BrowserProfileDir);

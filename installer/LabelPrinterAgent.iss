@@ -1,4 +1,4 @@
-; Inno Setup script for the experimental, UNSIGNED Label Printer Agent.
+; Inno Setup script for the experimental, UNSIGNED Flow Print.
 ; Per-user install: no administrator rights, nothing outside the user's profile, no service, no autostart.
 ; Build: ISCC /DAppVersion=<version> /DPublishDir=<publish dir> /DOutputDir=<dir> installer\LabelPrinterAgent.iss
 
@@ -14,10 +14,10 @@
 
 [Setup]
 AppId={{6C0B3A6E-5B7D-4B43-9D1F-0E3A7C2D9A51}
-AppName=Label Printer Agent (experimental)
+AppName=Flow Print (experimental)
 AppVersion={#AppVersion}
-AppVerName=Label Printer Agent {#AppVersion} (experimental, unsigned)
-AppPublisher=Unsigned experimental build
+AppVerName=Flow Print {#AppVersion} (experimental, unsigned)
+AppPublisher=Omid Jafarpour (unsigned experimental build)
 DefaultDirName={localappdata}\Programs\LabelPrinterAgent
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -30,20 +30,20 @@ OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-unsigned-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName=Label Printer Agent {#AppVersion} (experimental)
+UninstallDisplayName=Flow Print {#AppVersion} (experimental)
 InfoBeforeFile=..\docs\installer-notice.txt
 CloseApplications=no
 SetupLogging=yes
 SetupIconFile=..\src\LabelPrinter.Agent\app.ico
 WizardSmallImageFile=wizard-small.bmp
 VersionInfoCompany=Flow Poshak
-VersionInfoProductName=Label Printer Agent
-VersionInfoDescription=Label Printer Agent setup (experimental, unsigned)
-VersionInfoCopyright=Copyright (c) Flow Poshak
+VersionInfoProductName=Flow Print
+VersionInfoDescription=Flow Print setup (experimental, unsigned)
+VersionInfoCopyright=Copyright (c) Omid Jafarpour. All rights reserved.
 UninstallDisplayIcon={app}\LabelPrinterAgentBg.exe
 
 [Tasks]
-Name: "autostart"; Description: "Start Label Printer Agent automatically when Windows starts (no window; recommended)"
+Name: "autostart"; Description: "Start Flow Print automatically when Windows starts (no window; recommended)"
 Name: "desktopicon"; Description: "Create a desktop icon"
 
 [Languages]
@@ -59,10 +59,16 @@ Source: "..\docs\installer-notice.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Label Printer Agent (experimental)\Label Printer Agent"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Label Printer Agent control window"
-Name: "{autodesktop}\Label Printer Agent"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Label Printer Agent control window"; Tasks: desktopicon
-Name: "{autoprograms}\Label Printer Agent (experimental)\Setup guide"; Filename: "{app}\setup-guide.md"
-Name: "{autoprograms}\Label Printer Agent (experimental)\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
+Name: "{autoprograms}\Flow Print (experimental)\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"
+Name: "{autodesktop}\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"; Tasks: desktopicon
+Name: "{autoprograms}\Flow Print (experimental)\Setup guide"; Filename: "{app}\setup-guide.md"
+Name: "{autoprograms}\Flow Print (experimental)\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
+
+[InstallDelete]
+; Display-name migration (Label Printer Agent -> Flow Print): remove only the OLD Start-menu folder and desktop icon of
+; this same AppId, so an upgrade leaves exactly one set of shortcuts. Never touches the data directory or the Run value.
+Type: filesandordirs; Name: "{autoprograms}\Label Printer Agent (experimental)"
+Type: files; Name: "{autodesktop}\Label Printer Agent.lnk"
 
 [Registry]
 ; Autostart is an explicit installer choice (checked by default). It is written only on a FRESH install, so an
@@ -71,7 +77,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Opens the control window after an interactive install. Silent installs never start anything.
-Filename: "{app}\LabelPrinterAgentBg.exe"; Description: "Open Label Printer Agent now"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\LabelPrinterAgentBg.exe"; Description: "Open Flow Print now"; Flags: postinstall nowait skipifsilent
 
 ; Self-update (started by the program with /UPDATE=1 after the user pressed "install"): open the window again so
 ; the person who was watching it sees the new version. A normal silent install never starts anything.
@@ -90,6 +96,7 @@ const
 
 var
   WasInstalled: Boolean;
+  UnresolvedJobs: Boolean;
 
 function FreshInstall(): Boolean;
 begin
@@ -129,14 +136,21 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not StopAgent() then
-    Result := 'The Label Printer Agent is still running and did not stop. Run "LabelPrinterAgent.exe stop" and try again.';
+    Result := 'Flow Print is still running and did not stop. Run "LabelPrinterAgent.exe stop" and try again.';
 end;
 
 function InitializeUninstall(): Boolean;
+var
+  Code: Integer;
 begin
   Result := StopAgent();
   if not Result then
-    MsgBox('The Label Printer Agent is still running. Stop it first (LabelPrinterAgent.exe stop).', mbError, MB_OK);
+    MsgBox('Flow Print is still running. Stop it first (LabelPrinterAgent.exe stop).', mbError, MB_OK);
+  { Asked while the program still exists: exit code 10 = jobs or acknowledgements are still unresolved (or unreadable). }
+  UnresolvedJobs := False;
+  if Result and FileExists(AgentExe()) then
+    if Exec(AgentExe(), 'unresolved', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      UnresolvedJobs := (Code <> 0);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -158,7 +172,13 @@ begin
                  DataDir + #13#10 + #13#10 +
                  'It holds the job journal (the record of what was sent to the printer), the pairing credential and settings.' + #13#10 +
                  'Without the journal the agent cannot tell which jobs were already submitted.' + #13#10 + #13#10 +
-                 'Choose No to keep it (recommended).', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+                 'Choose No to keep it (recommended).', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) and
+         ((not UnresolvedJobs) or
+          (MsgBox('WARNING: some print jobs are NOT resolved (waiting, sent to the print queue without proof, or of unknown outcome),' + #13#10 +
+                  'or results are still owed to the ERP.' + #13#10 + #13#10 +
+                  'If you delete the journal, a later installation cannot tell which labels were already printed,' + #13#10 +
+                  'and the ERP may need an operator decision for each of them.' + #13#10 + #13#10 +
+                  'Delete the data anyway?', mbError, MB_YESNO or MB_DEFBUTTON2) = IDYES)) then
         DelTree(DataDir, True, True, True);
     end;
   end;

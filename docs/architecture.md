@@ -3,7 +3,7 @@
 ## Components
 
 ```
-src/LabelPrinter.Agent.Core            net10.0, no packages, no OS-specific code
+src/LabelPrinter.Agent.Core            net10.0, one package (BouncyCastle.Cryptography 2.7.0, Ed25519 verification only), no OS-specific code
   Contracts/Contract.cs                envelope, output profiles, limits, status attribute, ERP baseline commit
   Contracts/EnvelopeValidator.cs       structural + integrity checks
   Jobs/JobModel.cs                     JobKey, JobState, state machine, content hash, events

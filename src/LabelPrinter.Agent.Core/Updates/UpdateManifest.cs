@@ -52,9 +52,12 @@ public sealed class AgentVersion : IComparable<AgentVersion>
     }
 }
 
-public sealed record UpdateOffer(string Version, string File, long SizeBytes, string Sha256, DateTimeOffset IssuedAt, string Notes);
+/// <param name="SigningKey">flow-release/1 only: the anchored key that verified the manifest; the detached installer signature must verify under the same key.</param>
+public sealed record UpdateOffer(string Version, string File, long SizeBytes, string Sha256, DateTimeOffset IssuedAt, string Notes, IReadOnlyList<string>? Revoked = null, byte[]? SigningKey = null);
 
 /// <summary>
+/// LEGACY (ECDSA, schema 1) update description, kept only so the release tooling can still publish the bridge manifest that
+/// installed 0.2.x programs read. The running program no longer trusts it: updates are verified by <see cref="FlowRelease"/>.
 /// The signed update description. The installer itself is not Authenticode-signed, so the update channel has its
 /// own signature: an ECDSA P-256 / SHA-256 signature over the exact manifest bytes, checked against public keys
 /// compiled into the program. Nothing in the manifest is trusted (not even parsed) before the signature verifies;

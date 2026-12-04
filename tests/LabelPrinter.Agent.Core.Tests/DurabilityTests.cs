@@ -387,6 +387,13 @@ public sealed class FileBackedTests : IDisposable
         Check.Throws<JournalLockedException>(() => Open(out _), "second open while the first is alive");
     }
 
+    [Test] public void ReadOnlySnapshotCanShareWhileSingleWriterHoldsJournal()
+    {
+        using var first = new FileJournalStore(JournalPath);
+        using var read = new FileStream(JournalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        Check.Equal(0L, read.Length, "a read-only reader can open the journal while the single writer holds it");
+    }
+
     [Test] public void TornTailOnDiskIsTruncatedInPlace()
     {
         var p = Rig.Payload();

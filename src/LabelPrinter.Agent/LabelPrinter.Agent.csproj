@@ -9,13 +9,17 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Company>Flow Poshak</Company>
-    <Product>Label Printer Agent</Product>
+    <Product>Flow Print</Product>
     <Description>Windows print agent for the Flow Poshak production ERP (experimental)</Description>
-    <Copyright>Copyright (c) Flow Poshak</Copyright>
+    <Copyright>Copyright (c) Omid Jafarpour. All rights reserved.</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
     <DebugType>none</DebugType>
     <PublishTrimmed>false</PublishTrimmed>
     <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+  <!-- Empty in every normal build. Only tools/windows/update-test passes LP_UPDATE_TEST here to make a disposable TEST build (docs/flow-print/update-rollback-windows-test.md). -->
+  <PropertyGroup Condition="'$(LpExtraDefines)' != ''">
+    <DefineConstants>$(DefineConstants);$(LpExtraDefines)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Ui\*" LogicalName="ui/%(Filename)%(Extension)" />
