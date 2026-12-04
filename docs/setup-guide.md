@@ -1,4 +1,4 @@
-# Label Printer Agent — setup guide (experimental, unsigned)
+# Flow Print (فلو پرینت) — setup guide (experimental, unsigned)
 
 This build is for testing. It is not signed and has not been verified with a physical printer unless the
 release notes of your exact version say so.
@@ -31,7 +31,7 @@ Run the installer and finish the wizard. It asks two things, both optional:
 - **Start automatically when Windows starts** (checked): the agent then runs in the background without a window.
 - **Desktop icon**.
 
-At the end, "Open Label Printer Agent now" opens the control window. The installer does not pair, select a
+At the end, "Open Flow Print now" opens the control window. The installer does not pair, select a
 printer or print; the program stays idle until you do both.
 
 Silent: `LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`
@@ -39,7 +39,7 @@ Silent: `LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe /VERYSILENT /SUP
 
 ## The control window
 
-Open **Start menu → Label Printer Agent (experimental) → Label Printer Agent** (or the desktop icon). A window
+Open **Start menu → Flow Print (experimental) → Flow Print** (or the desktop icon). A window
 opens with its own taskbar entry. It is a local web page shown by Microsoft Edge in app mode (Chrome, then the
 default browser, if Edge is missing). Closing the window does not stop the agent; it keeps working in the
 background. **Quit completely** is the button at the bottom of the window.

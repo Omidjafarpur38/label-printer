@@ -4,6 +4,10 @@
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Exact pin (not a floating range). Only used for Ed25519 verification: src/.../Updates/Ed25519.cs. Reviewed 2026-11-30: MIT, no dependencies, no advisory for 2.7.0. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="[2.7.0]" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="LabelPrinter.Agent.Core.Tests" />
   </ItemGroup>
 </Project>

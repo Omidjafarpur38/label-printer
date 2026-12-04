@@ -8,10 +8,12 @@ using LabelPrinter.Agent.Core.Jobs;
 namespace LabelPrinter.Agent.Core.Journal;
 
 /// <summary>The journal contains a record that is neither valid nor an incomplete tail. Never skipped.</summary>
-public sealed class JournalCorruptException(long offset, string reason)
+public sealed class JournalCorruptException(long offset, string reason, bool unsupportedVersion = false)
     : IOException($"Journal corrupt at byte {offset}: {reason}")
 {
     public long Offset { get; } = offset;
+    /// <summary>The records are well formed but written in a newer format than this program reads (not damage).</summary>
+    public bool UnsupportedVersion { get; } = unsupportedVersion;
 }
 
 /// <summary>One journal record. Flat on purpose: unused fields are omitted from the JSON.</summary>
@@ -111,7 +113,7 @@ public static class JournalCodec
             try { entry = JsonSerializer.Deserialize<JournalEntry>(payload, Json); }
             catch (JsonException ex) { throw new JournalCorruptException(offset, "unreadable record: " + ex.Message); }
             if (entry is null) throw new JournalCorruptException(offset, "empty record");
-            if (entry.V != JournalEntry.FormatVersion) throw new JournalCorruptException(offset, $"unsupported format version {entry.V}");
+            if (entry.V != JournalEntry.FormatVersion) throw new JournalCorruptException(offset, $"unsupported format version {entry.V}", unsupportedVersion: true);
             if (entry.N != entries.Count) throw new JournalCorruptException(offset, $"record number {entry.N}, expected {entries.Count}");
 
             entries.Add(entry);

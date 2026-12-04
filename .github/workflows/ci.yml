@@ -32,6 +32,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./tools/windows/New-TestPrintQueue.ps1
+      - name: Release tool round trip with a throw-away key (its output is verified inside the program by the tests)
+        if: runner.os == 'Linux'
+        run: |
+          d="$RUNNER_TEMP/rel"; mkdir -p "$d/in" "$d/out" "$d/interop"
+          f=LabelPrinterAgent-0.3.0-exp.1-win-x64-unsigned-setup.exe
+          node tools/release/flow-release.mjs keygen --private-out "$d/k.pem" --public-out "$d/interop/anchor.pub.pem"
+          head -c 4096 /dev/urandom > "$d/in/$f"
+          RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA="$(cat "$d/k.pem")" node tools/release/flow-release.mjs build --channel beta --version 0.3.0-exp.1 --installer "$d/in/$f" --out "$d/out"
+          node tools/release/flow-release.mjs verify --dir "$d/out" --artifacts "$d/in" --anchor "$d/interop/anchor.pub.pem" --channel beta --installed 0.2.5-exp.1
+          cp "$d/out/flowprinter-beta-manifest.json" "$d/out/flowprinter-beta-manifest.json.sig" "$d/out/$f.sig" "$d/in/$f" "$d/interop/"
+          echo "LP_RELEASE_INTEROP=$d/interop" >> "$GITHUB_ENV"
       - name: Tests (in-repo runner; non-zero exit on any failure)
         run: dotnet run --project tests/LabelPrinter.Agent.Core.Tests -c Release --no-build
 

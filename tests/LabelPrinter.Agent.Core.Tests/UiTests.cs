@@ -26,7 +26,13 @@ internal sealed class TestPlatform : IPlatform
     public void OpenWindow(string url, string profileDir) { }
     public List<(string Path, string Args)> Installers { get; } = [];
     public bool LaunchResult { get; set; } = true;
-    public bool LaunchInstaller(string path, string arguments) { Installers.Add((path, arguments)); return LaunchResult; }
+    public bool LaunchInstaller(string path, string arguments) { Installers.Add((path, arguments)); Order.Add("installer"); return LaunchResult; }
+    public List<(string Path, string Args)> Guards { get; } = [];
+    public bool GuardLaunchResult { get; set; } = true;
+    public string? GuardRunOnce { get; private set; }
+    public List<string> Order { get; } = [];
+    public bool LaunchGuard(string exePath, string arguments) { Guards.Add((exePath, arguments)); Order.Add("guard"); return GuardLaunchResult; }
+    public void SetGuardRunOnce(string? commandLine) => GuardRunOnce = commandLine;
 }
 
 /// <summary>The control panel end to end: real HTTP to the panel, real worker, mock ERP over sockets, fake spooler.</summary>
@@ -159,7 +165,7 @@ public sealed class ControlPanelSecurityTests : IDisposable
         var index = _b.Http.GetAsync("/?t=" + Uri.EscapeDataString(_b.Ui.Token)).Result; _ = index;
         var html = _b.Http.GetStringAsync("/").Result;
         Check.True(!html.Contains("<script>") && !html.Contains("onclick"), "no inline script");
-        Check.True(html.Contains("dir=\"rtl\"") && html.Contains("عامل چاپ لیبل"), "Persian RTL page");
+        Check.True(html.Contains("dir=\"rtl\"") && html.Contains("فلو پرینت"), "Persian RTL page");
         foreach (var id in new[] { "panel-connect", "panel-printer", "panel-control", "panel-guide" }) Check.True(html.Contains("id=\"" + id + "\""), "tab panel " + id);
         Check.True(html.Contains("data-goto=\"guide\""), "connection form links to the guide");
     }

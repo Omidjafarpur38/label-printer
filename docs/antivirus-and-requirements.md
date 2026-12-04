@@ -50,7 +50,7 @@ if the repository qualifies (it needs an OSI-approved licence; this repository h
 | Symptom | What to do |
 |---|---|
 | "Unknown publisher" / SmartScreen | expected for this build; verify the SHA-256, then run |
-| Window does not open | start *Label Printer Agent* from the Start menu; if Edge is missing the default browser is used |
+| Window does not open | start *Flow Print* from the Start menu; if Edge is missing the default browser is used |
 | Pairing says the code is invalid | codes work once and last 10 minutes; make a new one |
 | Cannot connect | check internet, proxy/firewall and the PC clock; the window says whether the server is reachable |
 | Printer not in the list | install it in Windows first; reopen the window |

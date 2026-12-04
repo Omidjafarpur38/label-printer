@@ -1,4 +1,4 @@
-Label Printer Agent includes or is built with the following third-party components.
+Flow Print includes or is built with the following third-party components.
 
 .NET runtime (self-contained deployment: files under the installation folder other than
 LabelPrinterAgent*.*, setup-guide.md, recovery.md and the notice files)
@@ -15,4 +15,25 @@ Vazirmatn font (Regular and Bold, embedded in the control window so Persian text
   Copyright 2015 The Vazirmatn Project Authors - https://github.com/rastikerdar/vazirmatn
   License: SIL Open Font License 1.1 - full text in assets/brand/fonts/Vazirmatn-OFL.txt of the source repository
 
-The agent itself has no NuGet package dependencies.
+BouncyCastle.Cryptography 2.7.0 (NuGet package, used only to verify Ed25519 signatures of updates; shipped as BouncyCastle.Cryptography.dll)
+  Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
+  License: MIT. Package: https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0 ; source: https://github.com/bcgit/bc-csharp
+  The licence text, as distributed in the package (LICENSE.md):
+
+  MIT License (https://opensource.org/licenses/MIT)
+
+  Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org).
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sub license, and/or sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions: The above copyright notice and this
+  permission notice shall be included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+  OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+This is the only package dependency of the agent.

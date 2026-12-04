@@ -1,3 +1,7 @@
+> **Superseded (2026-11-29):** the running program now verifies the owner's `flow-release/1` manifests (Ed25519, product `flowprinter`, channel
+> `beta`, detached installer signature), not the ECDSA `agent-update.json` described below. The ECDSA format remains only as a one-time bridge for already-installed
+> 0.2.x programs. Current procedure: `docs/flow-print/release.md`. The text below describes the previous design and its key #1.
+
 # Automatic update notice, installed only with the user's approval
 
 ## What the user sees

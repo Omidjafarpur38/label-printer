@@ -44,6 +44,14 @@ discard spooler.
   `POST /api/label-print/pairing-codes`, i.e. a plaintext pairing code, for the replay window. Worth a look on
   the ERP side; not changed from here.
 
+## Real ERP run (2026-11-29, this repository's rename work)
+
+ERP `main` @ `4ea34c0` (v1.649.0), database `lp_test_erp`, flag on in that database only, fake spooler, Linux. 11 tests passed, including the new
+reprint test (confirmation/reason/unique-id refusals, anonymous and agent-style credentials refused, double click → one job, reprint linked via
+`reprintOf`, one extra submission). Re-run after the handoff bundles arrived: 12 passed, 1 skipped. Added: six simultaneous claims → exactly one delivery
+(real PostgreSQL, several connections, observed through the API only), and a probe for the `REPRINT_IN_PROGRESS` guard, which is **skipped** because the guard is not in this ERP ref.
+Not covered: a non-admin ERP user (only the admin test user exists).
+
 ## Limits
 
 - The real-ERP tests used the fake spooler and ran on Linux. The Windows spooler tests used the mock ERP.

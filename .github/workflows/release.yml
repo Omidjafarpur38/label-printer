@@ -23,6 +23,14 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: A release tag must point at a commit that is on main
+        if: github.event_name == 'push'
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Tag $GITHUB_REF_NAME is not on main; refusing to release it."; exit 1; }
       - id: v
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -65,6 +73,9 @@ jobs:
   publish:
     needs: [version, installer]
     runs-on: ubuntu-latest
+    # Protected signing: configure required reviewers on this environment (Settings > Environments). The update-signing
+    # key is only readable by this job, and only after a human approves the run. docs/flow-print/release.md.
+    environment: flow-print-release
     permissions:
       contents: write
     steps:
@@ -91,6 +102,7 @@ jobs:
             "version": "$v",
             "channel": "experimental",
             "signed": false,
+            "product": "flow-print",
             "platform": "windows-x64",
             "file": "${{ needs.installer.outputs.installer-name }}",
             "sizeBytes": ${{ needs.installer.outputs.size }},
@@ -115,19 +127,39 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Sign the update manifest (only when the update signing key is configured)
+      - name: Sign the legacy bridge manifest (ECDSA; read only by already-installed 0.2.x programs, only when its key is configured)
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           v="${{ needs.version.outputs.version }}"
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
-            echo "UPDATE_SIGNING_KEY is not set: this release carries no update manifest, so installed copies are not offered it."
+            echo "UPDATE_SIGNING_KEY is not set: no bridge manifest, so installed 0.2.x copies are not offered this release."
             exit 0
           fi
           notes="$(awk '/^## What is new/{f=1;next} /^## /{f=0} f&&/^- /{print}' "docs/releases/$v.md" | head -3 | sed 's/\*\*//g; s/`//g' | tr '\n' ' ' | cut -c1-380)"
           dotnet run --no-cache tools/update/sign-update.cs -- sign --installer "dist/${{ needs.installer.outputs.installer-name }}" --version "$v" --out dist/update --notes "$notes"
-          # The pair must verify against the key built into the program, or installed copies would ignore it.
           dotnet run --no-cache tools/update/sign-update.cs -- verify --dir dist/update
+      - name: Sign the flow-release/1 manifest and the installer (Ed25519, channel beta; only when the key is configured)
+        env:
+          RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA: ${{ secrets.RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA }}
+          # Comma-separated versions the release manager withdraws (repository variable); signed into the manifest.
+          REVOKED_VERSIONS: ${{ vars.REVOKED_VERSIONS }}
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          if [ -z "$RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA" ]; then
+            echo "No flow-release key configured: this release has no contract manifest, so current programs will not offer it."
+            exit 0
+          fi
+          node tools/release/flow-release.mjs build --channel beta --version "$v" --installer "dist/${{ needs.installer.outputs.installer-name }}" --out dist/flow --revoke "${REVOKED_VERSIONS:-}"
+          # The signing key must be anchored in the program built from this very commit, or installed copies would ignore the release.
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const src=fs.readFileSync("src/LabelPrinter.Agent.Core/Updates/TrustedKeys.cs","utf8");
+            const m=/FlowBetaSpkiBase64\s*=\s*\[([^\]]*)\]/.exec(src); if(!m){console.error("anchor list not found");process.exit(1)}
+            const fps=[...m[1].matchAll(/"([^"]+)"/g)].map(x=>c.createHash("sha256").update(Buffer.from(x[1],"base64")).digest("hex"));
+            const id=JSON.parse(fs.readFileSync("dist/flow/flowprinter-beta-manifest.json","utf8")).keyId;
+            if(!fps.includes(id)){console.error("key "+id+" is not anchored in TrustedKeys.FlowBetaSpkiBase64; refusing to publish");process.exit(1)}
+            console.log("signing key is anchored in the program:",id);'
       - name: Create the prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,9 +167,10 @@ jobs:
           tag="v${{ needs.version.outputs.version }}"
           if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then echo "Release $tag already exists; published artifacts are never replaced."; exit 1; fi
           extra=()
-          if [ -f dist/update/agent-update.json ]; then extra=(dist/update/agent-update.json dist/update/agent-update.sig); fi
+          if [ -f dist/update/agent-update.json ]; then extra+=(dist/update/agent-update.json dist/update/agent-update.sig); fi
+          if [ -d dist/flow ]; then extra+=(dist/flow/*); fi
           gh release create "$tag" \
             "dist/${{ needs.installer.outputs.installer-name }}" dist/SHA256SUMS.txt dist/release-manifest.json "${extra[@]}" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "Label Printer Agent ${{ needs.version.outputs.version }} (experimental, unsigned)" \
+            --title "Flow Print ${{ needs.version.outputs.version }} (experimental, unsigned)" \
             --notes-file notes.md

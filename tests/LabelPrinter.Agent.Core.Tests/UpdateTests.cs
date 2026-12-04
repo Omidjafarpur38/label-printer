@@ -164,32 +164,55 @@ public sealed class UpdateFlowTests : IDisposable
     private const string Next = "0.2.3-exp.1";
     private readonly PanelBench _b = new();
     private readonly FileServer _srv = new();
-    private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private readonly (byte[] Seed, byte[] Pub, byte[] Spki) _key = TestEd25519.NewKey();
     private readonly byte[] _installer = RandomNumberGenerator.GetBytes(4096);
 
-    public UpdateFlowTests() => Publish(Next, _installer, null);
+    private readonly string _app = Path.Combine(Path.GetTempPath(), "lp-app-" + Guid.NewGuid().ToString("N"));
 
-    private void Publish(string version, byte[] served, Func<UpdateOffer, UpdateOffer>? edit, ECDsa? signer = null)
+    public UpdateFlowTests()
     {
-        var offer = new UpdateOffer(version, UpdateManifest.InstallerFileName(version), _installer.Length, Convert.ToHexString(SHA256.HashData(_installer)).ToLowerInvariant(), DateTimeOffset.UtcNow, "Test notes");
-        if (edit is not null) offer = edit(offer);
-        var manifest = UpdateManifest.Create(offer);
-        _srv.Routes["/downloads/agent-update.json"] = (200, manifest, null);
-        _srv.Routes["/downloads/agent-update.sig"] = (200, Encoding.ASCII.GetBytes(Convert.ToBase64String(UpdateManifest.Sign(manifest, signer ?? _key))), null);
-        _srv.Routes["/downloads/" + offer.File] = (200, served, null);
+        Directory.CreateDirectory(_app);
+        foreach (var f in new[] { UpdateRecovery.GuardExeName, "LabelPrinterAgentBg", "Core.dll" }) File.WriteAllText(Path.Combine(_app, f), "program file " + f);
+        Publish(Next, _installer, null);
     }
 
-    private UpdateService Service(bool withKey = true, string current = Current)
+    private void Publish(string version, byte[] served, Func<FlowManifest, FlowManifest>? edit, (byte[] Seed, byte[] Pub, byte[] Spki)? signer = null, string? installerSigOverride = null)
+    {
+        var file = UpdateManifest.InstallerFileName(version);
+        var m = new FlowManifest(FlowRelease.Architecture, [new FlowArtifact(file, Convert.ToHexStringLower(SHA256.HashData(_installer)), _installer.Length)], "beta", null, null,
+            FlowRelease.Product, "2026-11-29", [], version);
+        if (edit is not null) m = edit(m);
+        var key = signer ?? _key;
+        var manifest = FlowRelease.CreateManifest(m);
+        _srv.Routes["/downloads/flowprinter-beta-manifest.json"] = (200, manifest, null);
+        _srv.Routes["/downloads/flowprinter-beta-manifest.json.sig"] = (200, Encoding.ASCII.GetBytes(TestEd25519.SignBase64(key.Seed, manifest)), null);
+        _srv.Routes["/downloads/" + file] = (200, served, null);
+        _srv.Routes["/downloads/" + file + ".sig"] = (200, Encoding.ASCII.GetBytes(installerSigOverride ?? TestEd25519.SignBase64(key.Seed, _installer)), null);
+    }
+
+    private UpdateService Service(bool withKey = true, string current = Current, Func<string, long>? free = null, string? appDir = null)
     {
         var keys = new List<byte[]>();
-        if (withKey) keys.Add(_key.ExportSubjectPublicKeyInfo());
+        if (withKey) keys.Add(_key.Spki);
         var svc = new UpdateService(_b.Host, _b.Platform, new FileLog(_b.Dir, echo: false),
-            new UpdateOptions(new Uri(_srv.Origin), keys, current, TimeSpan.FromHours(1), TimeSpan.FromHours(1)));
+            new UpdateOptions(new Uri(_srv.Origin), keys, current, TimeSpan.FromHours(1), TimeSpan.FromHours(1), AppDir: appDir ?? _app, FreeBytes: free ?? (_ => long.MaxValue)));
         _b.Service.Updates = svc;
         return svc;
     }
 
-    public void Dispose() { _srv.Dispose(); _key.Dispose(); _b.Dispose(); }
+    [Test] public void StartingWithUpdaterEnabledDoesNotDeleteAnOpenUpdateTransaction()
+    {
+        var svc = Service();
+        var updateDir = TransactionStore.Dir(_b.Dir);
+        Directory.CreateDirectory(updateDir);
+        var transactionPath = TransactionStore.FilePath(_b.Dir);
+        File.WriteAllText(transactionPath, "{}");
+        svc.Start();
+        svc.Dispose();
+        Check.True(File.Exists(transactionPath), "starting the new version must not delete the update transaction the guard is watching");
+    }
+
+    public void Dispose() { _srv.Dispose(); _b.Dispose(); try { Directory.Delete(_app, recursive: true); } catch (IOException) { } }
 
     [Test] public void CheckingAnnouncesTheNewVersionAndDownloadsNothing()
     {
@@ -241,8 +264,7 @@ public sealed class UpdateFlowTests : IDisposable
 
     [Test] public void ManifestSignedByAnotherKeyIsIgnored()
     {
-        using var attacker = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        Publish(Next, _installer, null, attacker);
+        Publish(Next, _installer, null, TestEd25519.NewKey());
         var svc = Service();
         Check.True(!svc.CheckNow().Ok, "refused");
         Check.Equal(UpdateStatus.Failed, svc.Status, "failed");
@@ -259,7 +281,7 @@ public sealed class UpdateFlowTests : IDisposable
 
     [Test] public void RedirectsAreNotFollowed()
     {
-        _srv.Routes["/downloads/agent-update.json"] = (302, [], "http://127.0.0.1:1/evil");
+        _srv.Routes["/downloads/flowprinter-beta-manifest.json"] = (302, [], "http://127.0.0.1:1/evil");
         var svc = Service();
         Check.True(!svc.CheckNow().Ok && svc.Offer is null, "redirect refused");
         Check.Equal(UpdateStatus.Failed, svc.Status, "failed");
@@ -276,7 +298,7 @@ public sealed class UpdateFlowTests : IDisposable
     [Test] public void PlainHttpToARemoteHostIsRefused()
     {
         var threw = false;
-        try { _ = new UpdateService(_b.Host, _b.Platform, new FileLog(_b.Dir, echo: false), new UpdateOptions(new Uri("http://updates.example"), [_key.ExportSubjectPublicKeyInfo()], Current, TimeSpan.FromHours(1), TimeSpan.FromHours(1))); }
+        try { _ = new UpdateService(_b.Host, _b.Platform, new FileLog(_b.Dir, echo: false), new UpdateOptions(new Uri("http://updates.example"), [_key.Spki], Current, TimeSpan.FromHours(1), TimeSpan.FromHours(1))); }
         catch (ArgumentException) { threw = true; }
         Check.True(threw, "http to a non-loopback host is refused");
     }
@@ -287,4 +309,125 @@ public sealed class UpdateFlowTests : IDisposable
         var raw = _b.Http.GetStringAsync("/api/state").Result;
         Check.True(!raw.Contains(_srv.Origin, StringComparison.Ordinal) && !raw.Contains("/downloads/", StringComparison.Ordinal), "no update address in the state");
     }
+
+    [Test] public void InstallerWithAForgedDetachedSignatureIsNeverLaunchedAndIsDeleted()
+    {
+        var attacker = TestEd25519.NewKey();
+        Publish(Next, _installer, null, null, TestEd25519.SignBase64(attacker.Seed, _installer)); // manifest good, hash good, detached signature from another key
+        var svc = Service(); svc.CheckNow();
+        Check.Equal(UpdateStatus.Available, svc.Status, "manifest is fine");
+        Check.True(!svc.Install().Ok && svc.Status == UpdateStatus.Failed, "refused");
+        Check.True(_b.Platform.Installers.Count == 0, "nothing launched");
+        Check.True(!Directory.Exists(Path.Combine(_b.Dir, "update")) || Directory.GetFiles(Path.Combine(_b.Dir, "update")).Length == 0, "the unverified installer is deleted");
+    }
+
+    [Test] public void ContractRulesAreEnforcedByTheService()
+    {
+        foreach (var (name, edit) in new (string, Func<FlowManifest, FlowManifest>)[]
+        {
+            ("wrong product", m => m with { Product = "flodesk" }),
+            ("wrong channel", m => m with { Channel = "stable" }),
+            ("wrong arch", m => m with { Arch = "win-arm64" }),
+            ("wrong key id", m => m with { KeyId = new string('0', 64) }),
+            ("revoked version", m => m with { RevokedVersions = [m.Version] }),
+            ("host too old", m => m with { MinHostVersion = "999.0.0" }),
+            ("artifact missing", m => m with { Artifacts = [new FlowArtifact("other.exe", new string('a', 64), 10)] }),
+        })
+        {
+            Publish(Next, _installer, edit);
+            var svc = Service();
+            Check.True(!svc.CheckNow().Ok && svc.Offer is null && svc.Status == UpdateStatus.Failed, name + " must be refused");
+        }
+    }
+
+    [Test] public void AnOlderSignedManifestIsNeverOfferedAsAnUpdate()
+    {
+        Publish("0.2.1-exp.1", _installer, null); // replay of an old, validly signed release
+        var svc = Service(current: Current);
+        Check.True(svc.CheckNow().Ok && svc.Status == UpdateStatus.UpToDate && svc.Offer is null, "downgrade is not an update");
+    }
+
+    [Test] public void ARevokedInstalledVersionStillGetsTheNewerFixOffered()
+    {
+        Publish(Next, _installer, m => m with { RevokedVersions = [Current] });
+        var svc = Service(); svc.CheckNow();
+        Check.Equal(UpdateStatus.Available, svc.Status, "available");
+        Check.True(svc.Offer!.Revoked!.Contains(Current), "the offer records that the installed version is revoked");
+    }
+
+    [Test] public void TestSignerMatchesRfc8032AndTheProgramVerifier()
+    {
+        var k = TestEd25519.FromSeed(Convert.FromHexString("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"));
+        Check.Equal("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", Convert.ToHexStringLower(k.Pub), "RFC 8032 test 1 public key");
+        Check.Equal("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+            Convert.ToHexStringLower(TestEd25519.Sign(k.Seed, [])), "RFC 8032 test 1 signature");
+        var m = RandomNumberGenerator.GetBytes(300000);
+        Check.True(Ed25519.Verify(k.Pub, TestEd25519.Sign(k.Seed, m), m), "round trip over a larger message");
+    }
+
+    [Test] public void InstallMakesAVerifiedBackupAndStartsTheGuardBeforeTheInstallerAndRecordsTheAttempt()
+    {
+        var svc = Service(); svc.CheckNow();
+        Check.True(svc.Install().Ok, "install");
+        Check.True(_b.Platform.Order.SequenceEqual(["guard", "installer"]), "the guard supervises before the installer replaces anything: " + string.Join(",", _b.Platform.Order));
+        var (exe, args) = _b.Platform.Guards.Single();
+        Check.True(exe.StartsWith(Path.Combine(_b.Dir, "update", "backup-" + Current), StringComparison.Ordinal) && Path.GetFileName(exe) == UpdateRecovery.GuardExeName, "the guard is the OLD program, run from the backup: " + exe);
+        Check.True(args.StartsWith("update-guard --data-dir", StringComparison.Ordinal), "guard arguments");
+        Check.Equal(0, ProgramBackup.Verify(Path.Combine(_b.Dir, "update", "backup-" + Current)).Count, "the backup verifies");
+        var txn = TransactionStore.Load(_b.Dir)!;
+        Check.True(txn.State == UpdateState.Staged && txn.FromVersion == Current && txn.ToVersion == Next && txn.AgentWasRunning, "the transaction records from/to and that the agent was running");
+        Check.True(_b.Platform.GuardRunOnce is { } ro && ro.Contains("update-guard", StringComparison.Ordinal), "a resume-after-reboot command is registered");
+    }
+
+    [Test] public void WithoutAGuardOrABackupNothingIsReplaced()
+    {
+        // 1) the guard cannot be started
+        _b.Platform.GuardLaunchResult = false;
+        var svc = Service(); svc.CheckNow();
+        Check.True(!svc.Install().Ok && svc.Status == UpdateStatus.Failed, "refused when the guard cannot start");
+        Check.Equal(0, _b.Platform.Installers.Count, "the installer was never started");
+        Check.Equal(UpdateState.Abandoned, TransactionStore.Load(_b.Dir)!.State, "the attempt is closed");
+        Check.True(!Directory.Exists(Path.Combine(_b.Dir, "update", "backup-" + Current)) && _b.Platform.GuardRunOnce is null, "backup removed, no registration left");
+        // 2) not enough disk for the backup
+        _b.Platform.GuardLaunchResult = true;
+        var small = Service(free: _ => 1024); small.CheckNow();
+        Check.True(!small.Install().Ok && _b.Platform.Installers.Count == 0, "refused when the backup does not fit");
+        Check.True(small.Message.Contains("فضای خالی", StringComparison.Ordinal), "and the message says why: " + small.Message);
+        // 3) the program folder cannot be backed up
+        var bad = Service(appDir: Path.Combine(_b.Dir, "no-such-folder")); bad.CheckNow();
+        Check.True(!bad.Install().Ok && _b.Platform.Installers.Count == 0, "refused when the backup cannot be made");
+        Check.True(!File.Exists(Path.Combine(_b.Dir, "update", Next)), "(no installer is kept)");
+    }
+
+    [Test] public void AnInstallerThatCannotBeLaunchedClosesTheAttemptAndRemovesTheBackup()
+    {
+        _b.Platform.LaunchResult = false;
+        var svc = Service(); svc.CheckNow();
+        Check.True(!svc.Install().Ok, "refused");
+        Check.Equal(UpdateState.Abandoned, TransactionStore.Load(_b.Dir)!.State, "closed");
+        Check.True(!Directory.Exists(Path.Combine(_b.Dir, "update", "backup-" + Current)) && _b.Platform.GuardRunOnce is null, "cleaned up");
+    }
+
+    [Test] public void AnUpdateAlreadyInProgressBlocksASecondOne()
+    {
+        var svc = Service(); svc.CheckNow();
+        Check.True(svc.Install().Ok, "first");
+        var again = Service(); again.CheckNow();
+        Check.True(!again.Install().Ok && again.Message.Contains("هنوز در جریان", StringComparison.Ordinal), "a second attempt is refused while the first is open");
+        Check.Equal(1, _b.Platform.Installers.Count, "only one installer was ever started");
+    }
+
+    [Test] public void ARolledBackVersionIsNotOfferedAgainAndTheWindowSaysWhy()
+    {
+        UpdateOutcomes.Block(_b.Dir, Next);
+        UpdateOutcomes.Write(_b.Dir, new(UpdateState.RolledBack, Current, Next, "NO_HEALTH_REPORT", DateTimeOffset.UtcNow));
+        var svc = Service();
+        Check.True(svc.Message.Contains(Next, StringComparison.Ordinal) && svc.Message.Contains("بازگردانده شد", StringComparison.Ordinal) && svc.Message.Contains("دست‌نخورده", StringComparison.Ordinal), "the update card explains the rollback and that print jobs are intact: " + svc.Message);
+        Check.True(svc.CheckNow().Ok && svc.Status == UpdateStatus.UpToDate && svc.Offer is null, "the same version is not offered again");
+        Publish("0.2.4-exp.1", _installer, null);
+        Check.True(Service().CheckNow().Ok, "a newer version is judged on its own");
+        Check.Equal(UpdateStatus.Available, Service().Let(x => { x.CheckNow(); return x.Status; }), "and is offered");
+    }
 }
+
+internal static class TestExtensions { public static R Let<T, R>(this T value, Func<T, R> f) => f(value); }

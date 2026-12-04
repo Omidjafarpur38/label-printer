@@ -6,6 +6,7 @@ using LabelPrinter.Agent.Core.Erp;
 using LabelPrinter.Agent.Core.Jobs;
 using LabelPrinter.Agent.Core.Journal;
 using LabelPrinter.Agent.Core.Runtime;
+using LabelPrinter.Agent.Core.Updates;
 using LabelPrinter.Agent.Windows;
 
 namespace LabelPrinter.Agent;
@@ -18,7 +19,7 @@ internal static class Program
     private static int Main(string[] args) => UiHost.Run(args);
 #else
     private const string Help = """
-        LabelPrinterAgent — experimental label print agent (unsigned prerelease)
+        Flow Print (LabelPrinterAgent.exe) — experimental label print agent (unsigned prerelease)
 
           version                         show the version
           status                          pairing, printer, journal and autostart state
@@ -33,6 +34,9 @@ internal static class Program
           stop [--wait SECONDS]           ask a running agent to stop (and wait until it has)
           selftest                        local checks only: credential protection, file locking; no ERP, no printer
           autostart enable|disable|status start in the background at logon for this user (off by default)
+          update-guard [--data-dir DIR]   supervise an update and restore the previous version if the new one is not healthy (started by the program itself)
+          update-status                   show the last update attempt, its health report and the versions that were rolled back
+          unresolved                      count jobs that still need a decision or an acknowledgement (exit 10 if any; used by the uninstaller)
           recover --clear-quarantine --yes
                                           operator recovery after a suspected journal rollback (see docs/recovery.md)
           spool-file --queue NAME --file PATH --yes
@@ -62,6 +66,9 @@ internal static class Program
                 "stop" => Stop(host, args),
                 "selftest" => SelfTest(),
                 "autostart" => AutostartCommand(args),
+                "unresolved" => Unresolved(host),
+                "update-guard" => UpdateGuardCommand(args),
+                "update-status" => UpdateStatusCommand(host),
                 "recover" => Recover(host, args),
                 "spool-file" => SpoolFile(args),
                 _ => Fail(2, "unknown command '" + command + "'. Try: help"),
@@ -72,6 +79,54 @@ internal static class Program
         catch (JournalLockedException) { return Fail(6, "the agent is running and owns the journal; use 'stop' first"); }
         catch (JournalCorruptException ex) { return Fail(7, "journal is corrupt: " + ex.Message + " (see docs/recovery.md)"); }
         catch (JournalMismatchException ex) { return Fail(7, ex.Message + " (see docs/recovery.md)"); }
+    }
+
+    /// <summary>
+    /// Unresolved = a job whose physical outcome or acknowledgement is still open: accepted but not printed, submitting,
+    /// submitted to the spooler (no completion evidence), unknown ("needs review"), or anything still owed to the ERP.
+    /// Exit 10 means "yes, deleting the data now would lose that information". Prints counts only, never job content.
+    /// </summary>
+    private static int Unresolved(AgentHost host)
+    {
+        if (!Directory.Exists(host.DataDir) || !File.Exists(host.JournalPath)) { Console.WriteLine("unresolved 0 (no journal)"); return 0; }
+        var identity = host.Identities().Load();
+        if (identity is null) { Console.WriteLine("unresolved unknown (journal exists but the agent is not paired; its identity cannot be read)"); return 10; }
+        using var ledger = JobLedger.Open(new FileJournalStore(host.JournalPath), new FileBlobStore(host.PayloadDir), identity.AgentId, identity.Origin, TimeProvider.System, Guid.NewGuid, out _);
+        var open = ledger.Jobs().Count(j => j.State is JobState.Accepted or JobState.Submitting or JobState.SubmittedToSpooler or JobState.Unknown);
+        var owed = ledger.PendingAccepts().Count + ledger.PendingEvents().Count;
+        Console.WriteLine($"unresolved {open} jobs, {owed} acknowledgements/events owed to the ERP");
+        return open + owed > 0 ? 10 : 0;
+    }
+
+    /// <summary>
+    /// Runs the guard of one update. Started detached by the old program from the backed-up copy of the old files. Exit codes:
+    /// 0 healthy or nothing to do, 20 rolled back, 21 rollback needed but blocked (needs a person), 22 still being watched.
+    /// </summary>
+    private static int UpdateGuardCommand(string[] args)
+    {
+        var dir = Option(args, "--data-dir") ?? AgentHost.DefaultDataDir();
+        var host = new AgentHost(dir);
+        var log = new FileLog(host.DataDir, echo: !OperatingSystem.IsWindows(), "update-guard.log");
+        var guard = new UpdateGuard(host.DataDir, new ProcessGuardHost(host, TimeProvider.System, log.Write), GuardOptions.Production, log.Write);
+        var state = guard.Run();
+        log.Write("update guard finished: " + state);
+        return state switch { UpdateState.RolledBack => 20, UpdateState.RollbackBlocked => 21, UpdateState.Installed or UpdateState.Staged or UpdateState.RollingBack => 22, _ => 0 };
+    }
+
+    private static int UpdateStatusCommand(AgentHost host)
+    {
+        Console.WriteLine($"running version  {AgentHost.Version}");
+        if (TransactionStore.Load(host.DataDir) is { } t)
+        {
+            Console.WriteLine($"last attempt     {t.FromVersion} -> {t.ToVersion}: {t.State}{(t.Reason is null ? "" : " (" + t.Reason + ")")}");
+            Console.WriteLine($"started          {t.StartedAt:u}{(t.FinishedAt is { } f ? ", finished " + f.ToString("u", CultureInfo.InvariantCulture) : "")}");
+        }
+        else Console.WriteLine("last attempt     none");
+        if (HealthStore.Read(host.DataDir) is { } h)
+            Console.WriteLine($"health report    v{h.Version} at {h.At:u}: journal {h.Journal}, settings {(h.SettingsReadable ? "ok" : "unreadable")}, credential store {h.Credential}, ui {h.Ui}, ok cycles {h.OkCycles}{(h.Exit is null ? "" : ", exit " + h.Exit)}; environment: printer {h.Printer}, erp reachable {h.ErpReachable}");
+        var blocked = UpdateOutcomes.Blocked(host.DataDir);
+        Console.WriteLine("rolled back      " + (blocked.Count == 0 ? "none" : string.Join(", ", blocked)) + (blocked.Count == 0 ? "" : " (not offered again)"));
+        return 0;
     }
 
     private static int Print(string text) { Console.WriteLine(text); return 0; }

@@ -134,7 +134,7 @@ internal sealed class UiServer : IDisposable
         if (name is null) { Send(ctx, 404, "text/plain; charset=utf-8", "not found"u8.ToArray()); return; }
         if (path == "/" && !Authenticated(req))
         {
-            Send(ctx, 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>عامل چاپ لیبل</title><body dir=rtl style=\"font-family:sans-serif;padding:2em\">این صفحه را باید از آیکن «Label Printer Agent» در منوی Start باز کنید."));
+            Send(ctx, 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>فلو پرینت</title><body dir=rtl style=\"font-family:sans-serif;padding:2em\">این صفحه را باید از آیکن «Flow Print» در منوی Start باز کنید."));
             return;
         }
         var asset = Asset(name);

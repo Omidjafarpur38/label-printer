@@ -25,6 +25,10 @@ internal interface IPlatform
     void OpenWindow(string url, string profileDir);
     /// <summary>Starts an already verified installer and returns at once (the installer stops this program itself).</summary>
     bool LaunchInstaller(string path, string arguments);
+    /// <summary>Starts the update guard (a copy of the previous version's program) detached, so it outlives this program. False if it could not be started.</summary>
+    bool LaunchGuard(string exePath, string arguments);
+    /// <summary>Registers (or, with null, removes) a one-shot command that resumes the guard at the next logon if a reboot interrupts an update.</summary>
+    void SetGuardRunOnce(string? commandLine);
 }
 
 [SupportedOSPlatform("windows")]
@@ -88,6 +92,26 @@ internal sealed class WindowsPlatform : IPlatform
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; }
     }
 
+    public bool LaunchGuard(string exePath, string arguments)
+    {
+        try
+        {
+            var info = new ProcessStartInfo(exePath, arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exePath)! };
+            using var p = Process.Start(info);
+            return p is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; }
+    }
+
+    public const string GuardRunOnceValue = "LabelPrinterAgentUpdateGuard";
+
+    public void SetGuardRunOnce(string? commandLine)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce");
+        if (commandLine is null) key.DeleteValue(GuardRunOnceValue, throwOnMissingValue: false);
+        else key.SetValue(GuardRunOnceValue, commandLine);
+    }
+
     public void OpenWindow(string url, string profileDir)
     {
         var browser = FindBrowser();
@@ -138,4 +162,6 @@ internal sealed class DevPlatform : IPlatform
     public void SetAutostart(bool enabled) => _autostart = enabled;
     public void OpenWindow(string url, string profileDir) => Console.WriteLine("open " + url);
     public bool LaunchInstaller(string path, string arguments) => false;
+    public bool LaunchGuard(string exePath, string arguments) => false;
+    public void SetGuardRunOnce(string? commandLine) { }
 }

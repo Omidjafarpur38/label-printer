@@ -44,10 +44,12 @@ band once CI exists.
 
 ## Dependencies and reproducibility
 
-- Production project `LabelPrinter.Agent.Core`: **zero** package references.
-- Test project: **zero** package references (project reference only).
-- `RestorePackagesWithLockFile=true`; both `packages.lock.json` files are committed and currently list no
-  packages. `dotnet restore --locked-mode` passes.
+- Production project `LabelPrinter.Agent.Core`: **one** package, `BouncyCastle.Cryptography` exactly `[2.7.0]` (MIT; approved by the owner on 2026-12-01
+  for Ed25519 update-signature verification; no dependencies; no advisory for this version in the NuGet vulnerability feed on 2026-11-30). The Agent
+  and test projects get it transitively; the test project references nothing else (project reference only).
+- `RestorePackagesWithLockFile=true`; all four `packages.lock.json` files are committed and pin 2.7.0 with its content hash.
+  `dotnet restore --locked-mode` passes, also for the `win-x64` self-contained publish. Updating the package is a deliberate, reviewed change:
+  edit the pin, regenerate with `dotnet restore --force-evaluate`, review the lock diff, re-run the contract tests.
 
 ## Test framework: approval pending
 
