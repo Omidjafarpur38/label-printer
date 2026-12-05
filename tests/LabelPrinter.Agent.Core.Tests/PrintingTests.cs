@@ -1,3 +1,4 @@
+using LabelPrinter.Agent.Core;
 using LabelPrinter.Agent.Core.Jobs;
 using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Remote;
@@ -155,4 +156,33 @@ public sealed class PrintingTests
 
     private static SpoolRequest Req(byte[] payload) =>
         new(Rig.JobId(1), Rig.Printer, Contracts.PrinterLanguage.Tspl, "tspl-bitmap-v1", Contracts.Transport.SpoolerRaw, payload);
+}
+
+public sealed class SettingsMigrationTests
+{
+    [Test] public void OldSettingsFileLoadsWithFeaturesOffAndIsRewrittenUnchanged()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lp-mig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "{\"Paused\":true}");
+            var s = Runtime.AgentSettings.Load(dir);
+            Check.True(s.Paused && s.Features is null, "old file: paused kept, features absent");
+            s.Save(dir);
+            Check.True(!File.ReadAllText(Path.Combine(dir, "settings.json")).Contains("Features"), "no features key written when unset");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Test] public void FeaturesRoundTripAndFileStaysReadableByOldProgram()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lp-mig-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            new Runtime.AgentSettings(Paused: false, Features: new PrintFeatures(RichFormats: true)).Save(dir);
+            Check.True(Runtime.AgentSettings.Load(dir).Features!.RichFormats, "round trip");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

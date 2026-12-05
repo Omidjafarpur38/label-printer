@@ -4,6 +4,7 @@ using LabelPrinter.Agent.Core;
 using LabelPrinter.Agent.Core.Contracts;
 using LabelPrinter.Agent.Core.Erp;
 using LabelPrinter.Agent.Core.Jobs;
+using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Journal;
 using LabelPrinter.Agent.Core.Runtime;
 using LabelPrinter.Agent.Core.Spooling;
@@ -120,7 +121,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var settings = AgentSettings.Load(host.DataDir);
             _paused = settings.Paused;
             if (settings.Printer is not { } printer) return Set(WorkerState.NoPrinter, "هنوز چاپگر انتخاب نشده است.");
-            if (platform.RequiresExistingQueue && !platform.Queues().Contains(printer.Queue, StringComparer.OrdinalIgnoreCase))
+            if (platform.RequiresExistingQueue && !PrinterResolver.Resolve(printer.Queue, null, platform.Queues()).Ok)
                 return Set(WorkerState.PrinterMissing, $"چاپگر «{printer.Queue}» روی این کامپیوتر پیدا نشد.");
 
             JobLedger ledger;
@@ -203,7 +204,12 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             UpdateSettings(s => settings = s with { Printer = (s.Printer ?? printer) with { ErpPrinterId = erpPrinterId } });
 
             var spooler = platform.CreateSpooler(printer, erpPrinterId, log.Write);
-            var sync = new ErpSync(ledger, http, spooler, clock) { Admit = settings.Refuse, Hold = () => _paused };
+            var features = settings.Features ?? PrintFeatures.Off;
+            // Flags off (default): the platform spooler is used directly, exactly as before. No rich adapter is wired yet,
+            // so with RichFormats on, PDF/image/HTML payloads are refused with nothing written.
+            ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, null) : spooler;
+            if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
+            var sync = new ErpSync(ledger, http, submitting, clock) { Admit = settings.Refuse, Hold = () => _paused };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);
             if (ledger.QuarantineReason is { } reason) log.Write($"QUARANTINED ({reason}): nothing will be submitted until the quarantine is cleared");
             log.Write($"agent {AgentHost.Version} running: agent {identity.AgentId}, printer '{printer.Queue}' {printer.Language} {printer.Dpi}dpi");
