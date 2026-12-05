@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Contracts;
 
 namespace LabelPrinter.Agent.Core.Runtime;
@@ -113,7 +115,11 @@ public sealed class IdentityStore(string directory, ISecretProtector protector, 
 /// <summary>Operator-declared printer. Language, DPI and media are statements by the operator, not detections.</summary>
 public sealed record PrinterSelection(Guid LocalPrinterId, string Queue, string Language, int Dpi, double WidthMm, double HeightMm, Guid? ErpPrinterId = null);
 
-public sealed record AgentSettings(PrinterSelection? Printer = null, bool Paused = false)
+public sealed record AgentSettings(
+    PrinterSelection? Printer = null,
+    bool Paused = false,
+    // Absent in every settings.json written before this field existed; absent means all gateway features off.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PrintFeatures? Features = null)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
