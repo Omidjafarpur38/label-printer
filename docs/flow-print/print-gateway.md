@@ -35,8 +35,22 @@ Raw example: a TSPL/ZPL/ESC-POS job is unchanged and never inspected beyond the 
 
 **Bit polarity is unconfirmed on hardware.** ZPL `^GF` prints 1-bits; TSPL `BITMAP` mode 0 is encoded 0 = black, based on a third-party sample ([Hackernoon TSPL guide](https://hackernoon.com/lite/how-to-print-images-with-tspl-and-javascript)), not TSC's manual. Print a test label before any production use; an inverted label means flip `Tspl` polarity.
 
+## QZ Tray adapter (stage 4, optional)
+`RichAdapter: 1` (Qz) plus `Features.Qz` sends PDF/PNG/JPEG/HTML to a local QZ Tray; Raw (TSPL/ZPL/ESC-POS) never goes through QZ.
+```json
+{ "Features": { "RichFormats": true, "RichAdapter": 1,
+  "Qz": { "Host": "localhost", "Port": 8181, "Secure": true, "PinnedCertSha256": "<hex sha-256 of QZ's certificate>", "TimeoutSec": 30 } } }
+```
+- **Loopback only:** `Host` must be `localhost`, `127.0.0.1` or `::1`; anything else is refused at start. `Secure:false` uses `ws://` (default port 8182).
+- **TLS:** wss uses normal platform validation; QZ's own self-signed certificate fails it unless trusted, so pin it with `PinnedCertSha256` (an exact pin replaces chain validation for that connection only). Never disabled globally.
+- **Protocol source:** `qz-tray.js` on the QZ GitHub master (`2.3.1-SNAPSHOT`, read 2026-12-05) plus the QZ signing wiki (edited 2026-07-17). qz.io docs were unreachable. Verified from source: URL/ports, message fields (`call`, `params`, `timestamp`, `uid`, `position`, `signature`, `signAlgorithm`), the `uid` reply matching, the signed text (compact JSON `{call, params, timestamp}`), the signer input (lowercase hex SHA-256 of that text), the unsigned call list, `print` params (`printer`, `options`, `data[{type, format, flavor, data}]`), default option set, `units`/`size`/`density` semantics.
+- **Job mapping:** PDF -> `pixel/pdf/base64`, image -> `pixel/image/base64`, HTML -> `pixel/html/plain`. Size/density from the declared printer (units `in`, size = mm/25.4, `density` = DPI for image/HTML). PDF keeps `density 0, rasterize false` (vector path) unless `Qz.Rasterize` is true. Copies come from the job envelope. Printer name = the configured Windows queue name.
+- **Outcomes:** no connection, handshake refused, or signer failure = rejected, nothing written. After the print call left: success reply = accepted (QZ took it; not paper), error reply / timeout / close = `Unknown` (operator review; never auto-retried). QZ itself has no idempotency, so the ledger is the only guard against double printing.
+- **Signing:** the private key lives in the backend. The agent only has the `IQzSigner` seam; the shipped `NoQzSigner` sends **unsigned** requests, so QZ will treat them as untrusted (it may show a dialog), i.e. **silent printing through QZ is not achieved yet**. Needed: an ERP endpoint that signs the hex digest (RSA, the algorithm named in `signAlgorithm`, PKCS#8 2048-bit key per the QZ wiki) and returns the certificate. Add to `erp-contract.md` change requests.
+- **Known risks:** JSON escaping must equal what QZ's server rebuilds for verification (non-ASCII printer names are the likely failure); one connection per job; `position` is sent as 0,0.
+
 ## Not done (honest status)
-- **QZ WebSocket client**: wire format not verified. Official wiki (GitHub, edited 2026-07-17) confirms only: SHA512 signing by default, SHA1 for QZ 2.0, `setSignatureAlgorithm("SHA512")` since 2.1, signing done by the backend, `private-key.pem` PKCS#8. The qz.io docs page was unreachable here. Signing key stays in the backend; QZ's RSA signature is separate from the Ed25519 command signature.
-- **PDF, HTML and JPEG rendering** (need an engine; no dependency added), calibration, per-job media/DPI from the envelope, printer discovery API, remote queue API (needs ERP changes), TLS pinning, Credential Manager, code signing: not implemented.
+- **QZ against a real QZ Tray**, the backend signer, and silent printing via QZ: not run. Tested only against an in-process fake WebSocket server that mimics the source-verified behaviour.
+- **PDF, HTML and JPEG on the Spooler adapter** (need an engine; no dependency added; they work only via QZ), calibration, per-job media/DPI from the envelope, printer discovery API, remote queue API (needs ERP changes), Credential Manager, code signing: not implemented.
 - Replay set is in memory; after restart only the 60 s window bounds replay.
 - No real printer, Windows Spooler or QZ run. No physical output observed. DPI quality at 203/300/600 is verified only as pixel arithmetic.

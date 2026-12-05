@@ -15,7 +15,7 @@ public sealed class PrintingTests
     private sealed class FakeQz(QzSendOutcome o) : IQzTransport
     {
         public int Sends;
-        public QzSendOutcome Send(string printer, PayloadKind kind, ReadOnlyMemory<byte> payload) { Sends++; return o; }
+        public QzSendOutcome Send(Guid jobId, string printer, PayloadKind kind, ReadOnlyMemory<byte> payload) { Sends++; return o; }
     }
 
     [Test] public void RawPayloadsAreNeverReclassified()

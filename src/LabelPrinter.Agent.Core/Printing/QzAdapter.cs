@@ -5,13 +5,12 @@ namespace LabelPrinter.Agent.Core.Printing;
 public enum QzSendOutcome { NotConnected, RefusedBeforeSend, Delivered, SentNoReply }
 
 /// <summary>
-/// Seam to a QZ Tray connection. The WebSocket wire protocol (message fields, signed string) is NOT implemented here:
-/// it was not verified against QZ's own documentation in this work. Implementations must bind to localhost only and
-/// obtain signatures from the backend; this assembly never holds a QZ private key.
+/// Seam to a QZ Tray connection; the real one is <see cref="QzWebSocketTransport"/>. Implementations must talk to
+/// localhost only and obtain signatures from the backend; this assembly never holds a QZ private key.
 /// </summary>
 public interface IQzTransport
 {
-    QzSendOutcome Send(string printer, PayloadKind kind, ReadOnlyMemory<byte> payload);
+    QzSendOutcome Send(Guid jobId, string printer, PayloadKind kind, ReadOnlyMemory<byte> payload);
 }
 
 /// <summary>Optional adapter. Outcome mapping keeps the ledger's rule: Rejected only when nothing was sent.</summary>
@@ -22,7 +21,7 @@ public sealed class QzAdapter(IQzTransport transport, string printer) : IRichAda
     public SpoolResult Submit(SpoolRequest request, PayloadKind kind)
     {
         QzSendOutcome o;
-        try { o = transport.Send(printer, kind, request.Payload); }
+        try { o = transport.Send(request.JobId, printer, kind, request.Payload); }
         catch (Exception) { return new SpoolResult(SpoolOutcome.Indeterminate, ErrorCode: "QZ_EXCEPTION"); }
         return o switch
         {

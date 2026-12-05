@@ -206,9 +206,25 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var spooler = platform.CreateSpooler(printer, erpPrinterId, log.Write);
             var features = settings.Features ?? PrintFeatures.Off;
             // Flags off (default): the platform spooler is used directly, exactly as before. With RichFormats on and adapter Spooler, PNG is
-            // rasterised to the printer language; JPEG/PDF/HTML are refused with nothing written. Qz has no client yet.
-            ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, features.RichAdapter == AdapterKind.Spooler
-                ? new RasterAdapter(spooler, printer.Dpi, printer.WidthMm, printer.HeightMm, features.Render ?? new RenderOptions(), id => ledger.Find(id)?.Envelope.Copies ?? 1) : null) : spooler;
+            // rasterised to the printer language and JPEG/PDF/HTML are refused with nothing written; with adapter Qz and Features.Qz set, rich formats go to QZ Tray.
+            var render = features.Render ?? new RenderOptions();
+            Func<Guid, int> copiesOf = id => ledger.Find(id)?.Envelope.Copies ?? 1;
+            IRichAdapter? rich = null;
+            if (features.RichFormats)
+            {
+                if (features.RichAdapter == AdapterKind.Spooler) rich = new RasterAdapter(spooler, printer.Dpi, printer.WidthMm, printer.HeightMm, render, copiesOf);
+                else if (features.Qz is { } qz)
+                {
+                    try
+                    {
+                        // No backend signer exists yet (ERP change request): requests go out unsigned.
+                        var transport = new QzWebSocketTransport(qz, new NoQzSigner(), clock, printer.Dpi, printer.WidthMm, printer.HeightMm, render, copiesOf, log.Write);
+                        rich = new QzAdapter(transport, printer.Queue);
+                    }
+                    catch (ArgumentException) { log.Write("qz settings refused: host must be loopback; rich formats stay refused"); }
+                }
+            }
+            ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, rich) : spooler;
             if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
             var sync = new ErpSync(ledger, http, submitting, clock) { Admit = settings.Refuse, Hold = () => _paused };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);

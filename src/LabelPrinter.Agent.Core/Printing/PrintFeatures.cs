@@ -10,7 +10,8 @@ public sealed record PrintFeatures(
     bool RichFormats = false,
     AdapterKind RichAdapter = AdapterKind.Spooler,
     bool RemoteCommands = false,
-    RenderOptions? Render = null)
+    RenderOptions? Render = null,
+    QzSettings? Qz = null)
 {
     public static readonly PrintFeatures Off = new();
 }
