@@ -9,7 +9,8 @@ public enum AdapterKind { Spooler, Qz }
 public sealed record PrintFeatures(
     bool RichFormats = false,
     AdapterKind RichAdapter = AdapterKind.Spooler,
-    bool RemoteCommands = false)
+    bool RemoteCommands = false,
+    RenderOptions? Render = null)
 {
     public static readonly PrintFeatures Off = new();
 }

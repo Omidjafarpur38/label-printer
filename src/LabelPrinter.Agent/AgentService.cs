@@ -205,9 +205,10 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
 
             var spooler = platform.CreateSpooler(printer, erpPrinterId, log.Write);
             var features = settings.Features ?? PrintFeatures.Off;
-            // Flags off (default): the platform spooler is used directly, exactly as before. No rich adapter is wired yet,
-            // so with RichFormats on, PDF/image/HTML payloads are refused with nothing written.
-            ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, null) : spooler;
+            // Flags off (default): the platform spooler is used directly, exactly as before. With RichFormats on and adapter Spooler, PNG is
+            // rasterised to the printer language; JPEG/PDF/HTML are refused with nothing written. Qz has no client yet.
+            ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, features.RichAdapter == AdapterKind.Spooler
+                ? new RasterAdapter(spooler, printer.Dpi, printer.WidthMm, printer.HeightMm, features.Render ?? new RenderOptions(), id => ledger.Find(id)?.Envelope.Copies ?? 1) : null) : spooler;
             if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
             var sync = new ErpSync(ledger, http, submitting, clock) { Admit = settings.Refuse, Hold = () => _paused };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);

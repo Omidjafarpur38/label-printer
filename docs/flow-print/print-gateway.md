@@ -17,8 +17,26 @@ With flags off the platform spooler is used directly (no wrapper). The startup q
 | `Printing/MediaMath` | mm to pixels at a DPI (50 mm: 400 / 591 / 1181 px at 203 / 300 / 600) |
 | `Remote/CommandAuthorizer` | backend-signed (Ed25519) commands: agent binding, 60 s window, single-use (id, nonce), RBAC (Viewer inspect; Operator pause/resume/cancel; Admin reprint), every decision audited |
 
+## Rendering and DPI (stage 3)
+`RichAdapter: 0` (Spooler) enables `RasterAdapter`: **PNG only** -> TSPL or ZPL -> existing Raw spooler. DPI, width and height come from the operator-declared printer in `settings.json` (not detected). Pipeline in `Printing/Raster.cs`: managed PNG decoder (non-interlaced, size-bounded before allocation) -> rotate (0/90/180/270) -> margin inset -> fit keeping aspect (area-average down; enlarge only by whole factors, nearest-neighbour; never interpolated) -> centre on a white canvas of exactly `round(mm/25.4*dpi)` dots -> threshold -> 1-bit. Copies come from the job envelope; the journal keeps the original PNG, and only the converted copy reaches the spooler. Failure before the spooler is `RejectedNothingWritten`.
+
+| 50x30 mm | canvas |
+|---|---|
+| 203 dpi | 400 x 240 |
+| 300 dpi | 591 x 354 |
+| 600 dpi | 1181 x 709 |
+
+Example (all optional; density/speed are sent only if set and are not validated against the printer):
+```json
+{ "Features": { "RichFormats": true, "RichAdapter": 0,
+  "Render": { "Rotation": 90, "MarginMm": 1.5, "Threshold": 128, "Density": 10, "Speed": 4, "GapMm": 2 } } }
+```
+Raw example: a TSPL/ZPL/ESC-POS job is unchanged and never inspected beyond the magic-number check. PDF/JPEG/HTML: refused (nothing written).
+
+**Bit polarity is unconfirmed on hardware.** ZPL `^GF` prints 1-bits; TSPL `BITMAP` mode 0 is encoded 0 = black, based on a third-party sample ([Hackernoon TSPL guide](https://hackernoon.com/lite/how-to-print-images-with-tspl-and-javascript)), not TSC's manual. Print a test label before any production use; an inverted label means flip `Tspl` polarity.
+
 ## Not done (honest status)
 - **QZ WebSocket client**: wire format not verified. Official wiki (GitHub, edited 2026-07-17) confirms only: SHA512 signing by default, SHA1 for QZ 2.0, `setSignatureAlgorithm("SHA512")` since 2.1, signing done by the backend, `private-key.pem` PKCS#8. The qz.io docs page was unreachable here. Signing key stays in the backend; QZ's RSA signature is separate from the Ed25519 command signature.
-- **PDF/HTML/image rendering on the Spooler adapter**, DPI/density/speed/rotation/calibration settings, printer discovery API, remote queue API (needs ERP changes), TLS pinning, Credential Manager, code signing: not implemented.
+- **PDF, HTML and JPEG rendering** (need an engine; no dependency added), calibration, per-job media/DPI from the envelope, printer discovery API, remote queue API (needs ERP changes), TLS pinning, Credential Manager, code signing: not implemented.
 - Replay set is in memory; after restart only the 60 s window bounds replay.
 - No real printer, Windows Spooler or QZ run. No physical output observed. DPI quality at 203/300/600 is verified only as pixel arithmetic.
