@@ -35,7 +35,7 @@ public sealed class IdentityStabilityTests
     [Test] public void DisplayNamesAreTheNewProductName()
     {
         var iss = Read("installer/LabelPrinterAgent.iss");
-        Check.True(iss.Contains("AppName=Flow Print (experimental)"), "Add/Remove Programs name");
+        Check.True(iss.Contains("AppName=Flow Print\n") || iss.Contains("AppName=Flow Print\r"), "Add/Remove Programs name");
         Check.True(iss.Contains("UninstallDisplayName=Flow Print {#AppVersion}"), "uninstall display name");
         Check.True(!iss.Contains("Name: \"{autoprograms}\\Label Printer Agent") || iss.Contains("[InstallDelete]"), "old shortcut names appear only in the cleanup section");
         Check.True(iss.Contains("Name: \"{autoprograms}\\Label Printer Agent (experimental)\"") && iss.Contains("[InstallDelete]"), "old Start-menu folder is removed on upgrade");

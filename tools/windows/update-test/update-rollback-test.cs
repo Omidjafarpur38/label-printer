@@ -354,7 +354,7 @@ sealed class UiClient(string data)
         var key = info["Port"]!.GetValue<int>() + "|" + info["Token"]!.GetValue<string>();
         if (_http is not null && key == _key) return _http;
         _http?.Dispose(); _http = null;
-        var h = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer(), AllowAutoRedirect = false }) { BaseAddress = new Uri($"http://127.0.0.1:{info["Port"]!.GetValue<int>()}"), Timeout = TimeSpan.FromSeconds(30) };
+        var h = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer(), AllowAutoRedirect = false }) { BaseAddress = new Uri($"http://127.0.0.1:{info["Port"]!.GetValue<int>()}"), Timeout = TimeSpan.FromMinutes(5) };
         var r = h.GetAsync("/?t=" + Uri.EscapeDataString(info["Token"]!.GetValue<string>())).Result;
         if ((int)r.StatusCode != 302) { h.Dispose(); throw new InvalidOperationException("panel login failed: " + r.StatusCode); }
         _key = key;

@@ -1,7 +1,6 @@
-# Flow Print (فلو پرینت) — setup guide (experimental, unsigned)
+# Flow Print (فلو پرینت) — setup guide
 
-This build is for testing. It is not signed and has not been verified with a physical printer unless the
-release notes of your exact version say so.
+Physical label printing has not been verified unless the release notes of your exact version say so.
 
 ## What it is
 
@@ -21,8 +20,7 @@ commands, unchanged, to one Windows print queue that you select. Rendering happe
 
 1. Compare the installer's SHA-256 with the published value:
    `Get-FileHash .\LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe -Algorithm SHA256`
-2. Windows shows "Unknown publisher"; SmartScreen may show "Windows protected your PC" → "More info" →
-   "Run anyway". This is expected for an unsigned file. Do **not** disable Defender or SmartScreen.
+2. If Windows shows a SmartScreen warning, do not disable Defender or SmartScreen; continue only if the SHA-256 matches.
 
 ## Install
 
@@ -39,7 +37,7 @@ Silent: `LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe /VERYSILENT /SUP
 
 ## The control window
 
-Open **Start menu → Flow Print (experimental) → Flow Print** (or the desktop icon). A window
+Open **Start menu → Flow Print → Flow Print** (or the desktop icon). A window
 opens with its own taskbar entry. It is a local web page shown by Microsoft Edge in app mode (Chrome, then the
 default browser, if Edge is missing). Closing the window does not stop the agent; it keeps working in the
 background. **Quit completely** is the button at the bottom of the window.
@@ -127,7 +125,7 @@ always keeps it. Revoke the agent in the ERP as well.
 
 ## Limits of this build
 
-- Unsigned; no automatic updates.
+- No automatic updates until production update keys are configured.
 - One ERP, one printer.
 - No detection of printer language, DPI or status; no check of the printer commands inside a job.
 - Runs only while the user is logged in.

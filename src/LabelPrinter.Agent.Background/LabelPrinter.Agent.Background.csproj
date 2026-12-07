@@ -13,7 +13,7 @@
     <ApplicationManifest>..\LabelPrinter.Agent\app.manifest</ApplicationManifest>
     <Company>Flow Poshak</Company>
     <Product>Flow Print</Product>
-    <Description>Windows print agent for the Flow Poshak production ERP (experimental)</Description>
+    <Description>Windows print agent for the Flow Poshak production ERP</Description>
     <Copyright>Copyright (c) Omid Jafarpour. All rights reserved.</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
     <DebugType>none</DebugType>

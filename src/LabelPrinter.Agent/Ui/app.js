@@ -52,7 +52,7 @@ const fmt = (iso) => { if (!iso) return ''; const d = new Date(iso); return isNa
 
 function render(s) {
   current = s;
-  { const v = document.createElement('bdi'); v.dir = 'ltr'; v.textContent = s.version; $('version').replaceChildren('نسخه ', v, ' (آزمایشی، امضانشده)'); }
+  { const v = document.createElement('bdi'); v.dir = 'ltr'; v.textContent = s.version; $('version').replaceChildren('نسخه ', v, ''); }
   const [label, kind] = WORKER[s.state] || [s.state, 'warn'];
   const pill = $('pill');
   pill.textContent = s.paused && s.state === 'Running' ? 'متوقف‌شده توسط شما' : label;

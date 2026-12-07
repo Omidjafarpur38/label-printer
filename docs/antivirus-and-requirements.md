@@ -1,8 +1,8 @@
 # Antivirus, safety checks and system requirements
 
 ## Why this build may trigger a warning
-The installer and programs are **not digitally signed** yet. Windows SmartScreen and some antivirus products treat any new,
-unsigned file with no download history cautiously; it is not a verdict that the file is malicious. Behaviours that heuristics
+Windows SmartScreen and some antivirus products treat any new file with no download history cautiously; it is not a verdict
+that the file is malicious. Behaviours that heuristics
 look at, and why they are legitimate here: it can start with Windows (an optional installer choice, a visible checkbox, switch-off
 in the window); it talks to a server over HTTPS (that is its job); it sends data to a printer (its job); it can update itself
 (only after your approval and only with a valid signature, see `docs/auto-update.md`).
@@ -20,15 +20,15 @@ in the window); it talks to a server over HTTPS (that is its job); it sends data
 1. Download only from the official page or the project's Releases page.
 2. Compare the SHA-256 with the one published for that exact version:
    `certutil -hashfile <file>.exe SHA256` (or `Get-FileHash -Algorithm SHA256 <file>.exe` in PowerShell).
-3. Optional second opinion: upload the file to virustotal.com and read the result (a few generic "unsigned/heuristic" hits on a new
-   unsigned build are common; a named malware family is not expected and would be a reason to stop and report it).
+3. Optional second opinion: upload the file to virustotal.com and read the result (a few generic "heuristic" hits on a new
+   build are common; a named malware family is not expected and would be a reason to stop and report it).
 4. Do not turn off Defender or SmartScreen. If SmartScreen says "Windows protected your PC", choose *More info*, check that the
    file name is the expected one and the hash matched, then *Run anyway*.
 
 ## If your antivirus blocks or quarantines it
 - Do not disable the antivirus. Restore the file from quarantine only if the SHA-256 matches the published one.
 - Report it as a **false positive** to the vendor. For Microsoft Defender: <https://www.microsoft.com/wdsi/filesubmission>
-  (choose "Software developer", attach the file, say it is an unsigned label print agent). Other vendors have a similar form.
+  (choose "Software developer", attach the file, say it is a label print agent). Other vendors have a similar form.
 - If your company policy requires it, allow only the install folder `%LOCALAPPDATA%\Programs\LabelPrinterAgent`, never whole drives.
 
 ## What would remove the warnings for good (owner decision)
@@ -49,7 +49,7 @@ if the repository qualifies (it needs an OSI-approved licence; this repository h
 ## Quick troubleshooting
 | Symptom | What to do |
 |---|---|
-| "Unknown publisher" / SmartScreen | expected for this build; verify the SHA-256, then run |
+| SmartScreen warning | verify the SHA-256, then run |
 | Window does not open | start *Flow Print* from the Start menu; if Edge is missing the default browser is used |
 | Pairing says the code is invalid | codes work once and last 10 minutes; make a new one |
 | Cannot connect | check internet, proxy/firewall and the PC clock; the window says whether the server is reachable |
