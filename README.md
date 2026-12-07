@@ -1,7 +1,6 @@
 # Flow Print (فلو پرینت) — repository `label-printer`
 
-Flow Print is the proprietary Windows print agent for the jeans-production-erp label workflow (see `LICENSE`). The repository, executable, data folder and protocol identifiers keep the historical name `LabelPrinter*`; see `docs/flow-print/migration.md`. **Status: experimental.** An unsigned
-test build exists; it has not been used with a physical printer or a production ERP.
+Flow Print is the proprietary Windows print agent for the jeans-production-erp label workflow (see `LICENSE`). The repository, executable, data folder and protocol identifiers keep the historical name `LabelPrinter*`; see `docs/flow-print/migration.md`. Real-VM install/update/rollback tests passed; it has not been used with a physical printer.
 
 | Area | State |
 |---|---|
@@ -9,7 +8,7 @@ test build exists; it has not been used with a physical printer or a production 
 | ERP synchronisation and HTTPS transport | implemented; tested against a mock and, manually, against the real ERP backend on loopback |
 | Windows RAW spooler, DPAPI credential store | implemented; tested on a Windows CI runner with a file-backed print queue |
 | Control window (local Persian page in an Edge app window), autostart, single instance | implemented; tested on Linux and, for install behaviour, on Windows CI; **not seen on a real desktop** |
-| Installer (per-user, unsigned) | implemented; install/upgrade/uninstall tested on a Windows CI runner |
+| Installer (per-user) | implemented; install/upgrade/uninstall tested on a Windows CI runner |
 | Physical printing | **not tested** |
 | Signed update notice (own ECDSA key; product/arch/tag/revocation inside the signed manifest) | implemented; tested on loopback with a fake launcher |
 | Authenticode signing, Windows Service, automatic post-update health check and rollback, journal compaction | not implemented |

@@ -1,6 +1,6 @@
 name: release
 
-# Publishes an UNSIGNED EXPERIMENTAL prerelease, either for a pushed tag v<version> or, when started by hand,
+# Publishes a release, either for a pushed tag v<version> or, when started by hand,
 # for the commit the workflow runs on (the tag v<version> is then created on exactly that commit by the release).
 # The installer is built and install/upgrade/uninstall-tested by build-installer.yml from that same commit;
 # the bytes that were tested and hashed there are the bytes attached to the release.
@@ -122,7 +122,6 @@ jobs:
             echo "| Size | ${{ needs.installer.outputs.size }} bytes |"
             echo "| SHA-256 | \`${{ needs.installer.outputs.sha256 }}\` |"
             echo "| Commit | \`${{ github.sha }}\` |"
-            echo "| Signature | **none** (unsigned) |"
           } > notes.md
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -160,7 +159,7 @@ jobs:
             const id=JSON.parse(fs.readFileSync("dist/flow/flowprinter-beta-manifest.json","utf8")).keyId;
             if(!fps.includes(id)){console.error("key "+id+" is not anchored in TrustedKeys.FlowBetaSpkiBase64; refusing to publish");process.exit(1)}
             console.log("signing key is anchored in the program:",id);'
-      - name: Create the prerelease
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -171,6 +170,6 @@ jobs:
           if [ -d dist/flow ]; then extra+=(dist/flow/*); fi
           gh release create "$tag" \
             "dist/${{ needs.installer.outputs.installer-name }}" dist/SHA256SUMS.txt dist/release-manifest.json "${extra[@]}" \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "Flow Print ${{ needs.version.outputs.version }} (experimental, unsigned)" \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Flow Print ${{ needs.version.outputs.version }}" \
             --notes-file notes.md

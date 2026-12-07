@@ -83,7 +83,7 @@ Real test ERP (disposable container only): see `docs/integration-testing.md`.
 
 ## Independent verification of the first Flow Print installer (no Authenticode)
 1. Download from the ERP page only; note file name, size, SHA-256.
-2. `Get-FileHash -Algorithm SHA256 .\LabelPrinterAgent-<v>-win-x64-unsigned-setup.exe` must equal the published value.
+2. `Get-FileHash -Algorithm SHA256 .\LabelPrinterAgent-<v>-win-x64-setup.exe` must equal the published value.
 3. Verify the signature with a tool other than this program: `node tools/release/flow-release.mjs verify …` with the **published key fingerprint's** public key, or OpenSSL ≥ 3
    (`openssl pkeyutl -verify -pubin -inkey pub.pem -rawin -in <installer> -sigfile <decoded .sig>`). Compare the key fingerprint with the one in the README/release notes.
 4. `Get-AuthenticodeSignature` returns `NotSigned`; Windows shows "Unknown publisher". Do not disable Defender/SmartScreen.

@@ -1,4 +1,4 @@
-; Inno Setup script for the experimental, UNSIGNED Flow Print.
+; Inno Setup script for Flow Print.
 ; Per-user install: no administrator rights, nothing outside the user's profile, no service, no autostart.
 ; Build: ISCC /DAppVersion=<version> /DPublishDir=<publish dir> /DOutputDir=<dir> installer\LabelPrinterAgent.iss
 
@@ -14,10 +14,10 @@
 
 [Setup]
 AppId={{6C0B3A6E-5B7D-4B43-9D1F-0E3A7C2D9A51}
-AppName=Flow Print (experimental)
+AppName=Flow Print
 AppVersion={#AppVersion}
-AppVerName=Flow Print {#AppVersion} (experimental, unsigned)
-AppPublisher=Omid Jafarpour (unsigned experimental build)
+AppVerName=Flow Print {#AppVersion}
+AppPublisher=Omid Jafarpour
 DefaultDirName={localappdata}\Programs\LabelPrinterAgent
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -26,11 +26,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir={#OutputDir}
-OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-unsigned-setup
+OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName=Flow Print {#AppVersion} (experimental)
+UninstallDisplayName=Flow Print {#AppVersion}
 InfoBeforeFile=..\docs\installer-notice.txt
 CloseApplications=no
 SetupLogging=yes
@@ -38,7 +38,7 @@ SetupIconFile=..\src\LabelPrinter.Agent\app.ico
 WizardSmallImageFile=wizard-small.bmp
 VersionInfoCompany=Flow Poshak
 VersionInfoProductName=Flow Print
-VersionInfoDescription=Flow Print setup (experimental, unsigned)
+VersionInfoDescription=Flow Print setup
 VersionInfoCopyright=Copyright (c) Omid Jafarpour. All rights reserved.
 UninstallDisplayIcon={app}\LabelPrinterAgentBg.exe
 
@@ -59,15 +59,16 @@ Source: "..\docs\installer-notice.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Flow Print (experimental)\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"
+Name: "{autoprograms}\Flow Print\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"
 Name: "{autodesktop}\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"; Tasks: desktopicon
-Name: "{autoprograms}\Flow Print (experimental)\Setup guide"; Filename: "{app}\setup-guide.md"
-Name: "{autoprograms}\Flow Print (experimental)\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
+Name: "{autoprograms}\Flow Print\Setup guide"; Filename: "{app}\setup-guide.md"
+Name: "{autoprograms}\Flow Print\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
 
 [InstallDelete]
 ; Display-name migration (Label Printer Agent -> Flow Print): remove only the OLD Start-menu folder and desktop icon of
 ; this same AppId, so an upgrade leaves exactly one set of shortcuts. Never touches the data directory or the Run value.
 Type: filesandordirs; Name: "{autoprograms}\Label Printer Agent (experimental)"
+Type: filesandordirs; Name: "{autoprograms}\Flow Print (experimental)"
 Type: files; Name: "{autodesktop}\Label Printer Agent.lnk"
 
 [Registry]

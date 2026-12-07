@@ -52,7 +52,7 @@ Check (Test-Path (Join-Path $app 'setup-guide.md')) 'setup guide installed'
 Check ((Agent @('version')).Trim() -eq $Version) "reports version $Version"
 Check (-not (Test-Path $data)) 'installing created no data (no pairing, no journal)'
 Check (-not (Get-Process LabelPrinterAgent, LabelPrinterAgentBg -ErrorAction SilentlyContinue)) 'a silent install started nothing'
-$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Flow Print (experimental)'
+$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Flow Print'
 Check (Test-Path (Join-Path $startMenu 'Flow Print.lnk')) 'Start-menu icon exists'
 Check ((Autostart-Value) -like '*LabelPrinterAgentBg.exe" --background') 'autostart is on by default and starts without a window'
 
