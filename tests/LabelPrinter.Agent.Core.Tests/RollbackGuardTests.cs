@@ -401,7 +401,8 @@ public sealed class UpdateTestHookTests
         Check.True(!UpdateOptions.TestBuild, "this is not a test build");
         Check.True(typeof(UpdateOptions).GetMethod("FromTestEnvironment") is null, "the environment-driven constructor does not exist in this build");
         var production = UpdateOptions.Production();
-        Check.Equal(0, production.Keys.Count, "no key is anchored: the updater is disabled");
+        Check.Equal(1, production.Keys.Count, "exactly the one beta production key is anchored");
+        Check.Equal(0, TrustedKeys.FlowAnchors("stable").Count, "stable has no anchor: its updater stays disabled");
         Check.True(production.BaseUri.Scheme == Uri.UriSchemeHttps && !production.BaseUri.IsLoopback, "the update source is the fixed HTTPS origin");
     }
 
