@@ -17,11 +17,15 @@ public static class TrustedKeys
 
     /// <summary>
     /// flow-release/1 anchors (Ed25519, base64 DER SubjectPublicKeyInfo), one list per channel and never shared between
-    /// channels. EMPTY until the owner supplies the Flow Print production public keys: with no anchor the updater is off
-    /// and says so. The contract's TEST key (fingerprint 130524219c03…) must never appear here
+    /// channels. A channel with no anchor has its updater off and says so (stable is still empty). The contract's TEST key (fingerprint 130524219c03…) must never appear here
     /// (<c>ReleaseContractTests.ProductionAnchorsNeverContainTheTestKey</c>).
     /// </summary>
-    public static readonly string[] FlowBetaSpkiBase64 = [];
+    public static readonly string[] FlowBetaSpkiBase64 =
+    [
+        // Beta key #1 (created 2026-12-07 on the owner's PC), fingerprint 582e45b424725ac8ca50f69ea54f97a14d9672cb822084fcb6dce5c907b80631.
+        // The private half exists only as the secret RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA and the owner's offline backup.
+        "MCowBQYDK2VwAyEAyxedzcRdf072d5+ltjwjZp/CjfLJyZ/TKorDXiv5qLA=",
+    ];
     public static readonly string[] FlowStableSpkiBase64 = [];
 
     public static IReadOnlyList<byte[]> FlowAnchors(string channel) =>
