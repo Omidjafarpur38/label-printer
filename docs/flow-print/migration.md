@@ -30,7 +30,7 @@ the owner must confirm). The repository keeps its name `label-printer`.
 | Autostart value | `HKCU\…\Run\LabelPrinterAgent` | same | **stable** | renaming creates a second autostart entry | `InstallerUpgradeIdentityAndLocationsAreUnchanged`, CI install test |
 | Mutex / stop-event names | `Local\LabelPrinterAgent.*` | same | **stable** | a renamed mutex lets old and new agent run in parallel during an upgrade | `RuntimeIdentifiersAreUnchanged` |
 | Executable names | `LabelPrinterAgent[Bg].exe` | same | **stable** | autostart value, shortcuts, `stop` call and CLI docs point at them | CI install test |
-| Installer file name | `LabelPrinterAgent-<v>-win-x64-unsigned-setup.exe` | same | **stable** | validated by the signed update manifest **and** by the ERP publish workflow regexp | `RuntimeIdentifiersAreUnchanged`, `ManifestCarries…` |
+| Installer file name | `LabelPrinterAgent-<v>-win-x64-setup.exe` | same | **stable** | validated by the signed update manifest **and** by the ERP publish workflow regexp | `RuntimeIdentifiersAreUnchanged`, `ManifestCarries…` |
 | Namespaces, assembly names, repo | `LabelPrinter.*`, `label-printer` | same | **stable** | owner decision; no runtime effect | build |
 | ERP protocol (`/label-agent/v1`, `lpa1_` credential, contract `0.1`, `X-LP`) | — | same | **stable** | server contract | `WireFormatTests`, `HttpTransportTests` |
 | Update manifest `product` | (field did not exist) | `flow-print` | **new**, stable id | not a display name | `ManifestCarriesProductArchitectureAndTagInsideTheSignedBytes` |

@@ -16,7 +16,7 @@ export const PRODUCT = 'flowprinter';
 export const ARCH = 'win-x64';
 const CHANNELS = ['beta', 'stable'];
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
-const installerName = (v) => `LabelPrinterAgent-${v}-win-x64-unsigned-setup.exe`; // stable file name: see docs/flow-print/migration.md
+const installerName = (v) => `LabelPrinterAgent-${v}-win-x64-setup.exe`; // stable file name: see docs/flow-print/migration.md
 const manifestName = (ch) => `flowprinter-${ch}-manifest.json`;
 
 export const canonical = (v) => Array.isArray(v) ? `[${v.map(canonical).join(',')}]`

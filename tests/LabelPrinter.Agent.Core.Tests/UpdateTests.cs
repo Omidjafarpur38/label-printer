@@ -91,7 +91,7 @@ public sealed class UpdateManifestTests
     {
         string Code(Func<UpdateOffer, UpdateOffer> edit) { var (m, s, pub) = Make(edit); return CodeOf(() => UpdateManifest.Verify(m, s, [pub], "0.2.2-exp.1")); }
         Check.Equal("MANIFEST_FILE", Code(o => o with { File = "evil.exe" }), "file name");
-        Check.Equal("MANIFEST_FILE", Code(o => o with { File = "..\\..\\evil-win-x64-unsigned-setup.exe" }), "path in file name");
+        Check.Equal("MANIFEST_FILE", Code(o => o with { File = "..\\..\\evil-win-x64-setup.exe" }), "path in file name");
         Check.Equal("MANIFEST_FILE", Code(o => o with { File = UpdateManifest.InstallerFileName("0.2.4-exp.1") }), "file of another version");
         Check.Equal("MANIFEST_SHA256", Code(o => o with { Sha256 = "XYZ" }), "hash");
         Check.Equal("MANIFEST_SHA256", Code(o => o with { Sha256 = new string('A', 64) }), "upper-case hash");

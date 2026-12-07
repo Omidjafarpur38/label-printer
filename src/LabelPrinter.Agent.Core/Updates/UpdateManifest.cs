@@ -74,7 +74,7 @@ public static class UpdateManifest
 
     private static readonly Regex Sha = new("^[0-9a-f]{64}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    public static string InstallerFileName(string version) => $"LabelPrinterAgent-{version}-win-x64-unsigned-setup.exe";
+    public static string InstallerFileName(string version) => $"LabelPrinterAgent-{version}-win-x64-setup.exe";
 
     public static UpdateOffer Verify(ReadOnlySpan<byte> manifest, ReadOnlySpan<byte> signature, IReadOnlyList<byte[]> trustedKeysSpki, string currentVersion)
     {

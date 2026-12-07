@@ -19,7 +19,7 @@ commands, unchanged, to one Windows print queue that you select. Rendering happe
 ## Before you install
 
 1. Compare the installer's SHA-256 with the published value:
-   `Get-FileHash .\LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe -Algorithm SHA256`
+   `Get-FileHash .\LabelPrinterAgent-<version>-win-x64-setup.exe -Algorithm SHA256`
 2. If Windows shows a SmartScreen warning, do not disable Defender or SmartScreen; continue only if the SHA-256 matches.
 
 ## Install
@@ -32,7 +32,7 @@ Run the installer and finish the wizard. It asks two things, both optional:
 At the end, "Open Flow Print now" opens the control window. The installer does not pair, select a
 printer or print; the program stays idle until you do both.
 
-Silent: `LabelPrinterAgent-<version>-win-x64-unsigned-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`
+Silent: `LabelPrinterAgent-<version>-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`
 (add `/TASKS="!autostart"` to skip autostart).
 
 ## The control window

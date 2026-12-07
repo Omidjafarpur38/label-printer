@@ -64,7 +64,7 @@ internal sealed class UpdateBench : IDisposable
     /// <summary>The real "before the installer" step: backup, transaction, guard launch.</summary>
     public (ActionResult Result, string Installer) Prepare(string to, string from = "1.0.0")
     {
-        var installer = Path.Combine(Root, $"LabelPrinterAgent-{to}-win-x64-unsigned-setup.exe");
+        var installer = Path.Combine(Root, $"LabelPrinterAgent-{to}-win-x64-setup.exe");
         File.WriteAllText(installer, "installer " + to);
         var offer = new UpdateOffer(to, Path.GetFileName(installer), 10, new string('a', 64), Clock.Now, "");
         return (UpdateRecovery.Prepare(Host, Platform, Log, offer, installer, Options(from), Clock), installer);

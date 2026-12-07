@@ -295,7 +295,7 @@ static class Journal
 static class Kit
 {
     public const string V1 = "99.1.0-uptest.1", V2 = "99.2.0-uptest.1", V3 = "99.3.0-uptest.1";
-    public static string InstallerName(string v) => $"LabelPrinterAgent-{v}-win-x64-unsigned-setup.exe";
+    public static string InstallerName(string v) => $"LabelPrinterAgent-{v}-win-x64-setup.exe";
 
     static int Run(string exe, string args, string? cwd = null)
     {

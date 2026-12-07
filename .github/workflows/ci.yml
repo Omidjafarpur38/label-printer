@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           d="$RUNNER_TEMP/rel"; mkdir -p "$d/in" "$d/out" "$d/interop"
-          f=LabelPrinterAgent-0.3.0-exp.1-win-x64-unsigned-setup.exe
+          f=LabelPrinterAgent-0.3.0-exp.1-win-x64-setup.exe
           node tools/release/flow-release.mjs keygen --private-out "$d/k.pem" --public-out "$d/interop/anchor.pub.pem"
           head -c 4096 /dev/urandom > "$d/in/$f"
           RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA="$(cat "$d/k.pem")" node tools/release/flow-release.mjs build --channel beta --version 0.3.0-exp.1 --installer "$d/in/$f" --out "$d/out"

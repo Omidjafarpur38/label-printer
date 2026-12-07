@@ -28,7 +28,7 @@ public sealed class IdentityStabilityTests
         Check.True(iss.Contains(@"{localappdata}\Programs\LabelPrinterAgent\LabelPrinterAgent.exe"), "fresh-install detection path must stay");
         Check.True(iss.Contains("DataSubDir = 'LabelPrinterAgent'"), "data directory must stay");
         Check.True(iss.Contains("RunValue = 'LabelPrinterAgent'") && iss.Contains("ValueName: \"LabelPrinterAgent\""), "autostart (HKCU Run) value name must stay");
-        Check.True(iss.Contains("OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-unsigned-setup"), "installer file name is validated by the signed manifest and by the ERP publish workflow");
+        Check.True(iss.Contains("OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-setup"), "installer file name is validated by the signed manifest and by the ERP publish workflow");
         Check.True(iss.Contains("PrivilegesRequired=lowest"), "per-user install");
     }
 
@@ -49,7 +49,7 @@ public sealed class IdentityStabilityTests
         Check.True(host.Contains("ProductName = \"LabelPrinterAgent\""), "data directory name");
         Check.True(host.Contains("Local\\\\LabelPrinterAgent.Instance.") && host.Contains("Local\\\\LabelPrinterAgent.Stop."), "single-instance mutex and stop event: a renamed one would allow a parallel agent during upgrade");
         Check.True(Read("src/LabelPrinter.Agent/Windows/Native.cs").Contains("\"LabelPrinterAgent/credential/v1\"u8"), "DPAPI entropy: changing it makes the stored credential unreadable and forces re-pairing");
-        Check.Equal("LabelPrinterAgent-0.3.0-exp.1-win-x64-unsigned-setup.exe", UpdateManifest.InstallerFileName("0.3.0-exp.1"), "update installer name");
+        Check.Equal("LabelPrinterAgent-0.3.0-exp.1-win-x64-setup.exe", UpdateManifest.InstallerFileName("0.3.0-exp.1"), "update installer name");
         Check.Equal("flowprinter", FlowRelease.Product, "release-contract product id (not a display name)");
     }
 
