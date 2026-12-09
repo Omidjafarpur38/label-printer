@@ -1,6 +1,6 @@
 # Flow Print (فلو پرینت) — repository `label-printer`
 
-Flow Print is the proprietary Windows print agent for the jeans-production-erp label workflow (see `LICENSE`). The repository, executable, data folder and protocol identifiers keep the historical name `LabelPrinter*`; see `docs/flow-print/migration.md`. Real-VM install/update/rollback tests passed; it has not been used with a physical printer.
+Flow Print is the open-source (MIT, see `LICENSE`) Windows print agent for the jeans-production-erp label workflow. The repository, executable, data folder and protocol identifiers keep the historical name `LabelPrinter*`; see `docs/flow-print/migration.md`. Real-VM install/update/rollback tests passed; it has not been used with a physical printer.
 
 | Area | State |
 |---|---|
@@ -43,3 +43,15 @@ by name, e.g. `-- Journal`.
 - `docs/tooling.md` — SDK, CI actions, installer tooling
 - `docs/flow-print/` — rename/migration table, ERP contract + change requests, ambiguous-outcome procedure, release guide, manual Windows ticket
 - `docs/releases/` — release notes
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [@Omidjafarpur38](https://github.com/Omidjafarpur38)
+- Approvers: [@Omidjafarpur38](https://github.com/Omidjafarpur38)
+- Privacy policy: [docs/privacy.md](docs/privacy.md). The program contacts only the ERP server that issued the pairing code, and only as described there.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

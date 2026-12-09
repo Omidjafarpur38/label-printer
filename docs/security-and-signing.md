@@ -24,10 +24,10 @@
 ## "Non-commercial" does not remove the need to be signed
 Windows and antivirus products do not look at whether a program is commercial. SmartScreen and "unknown publisher"
 depend only on whether the file carries a trusted publisher signature and on its download reputation. Calling the
-program non-commercial changes neither. What *does* help a non-commercial open-source project is a **free signing
-programme for open-source projects** (these usually require a public repository with an OSI-approved licence;
-this repository currently has no `LICENSE` file), or a low-cost certificate. Until one is used, the installer
-stays honestly "unsigned".
+program non-commercial changes neither. What *does* help an open-source project is a **free signing
+programme for open-source projects** (these require a public repository with an OSI-approved licence; this
+repository is MIT-licensed, see `LICENSE`), or a low-cost certificate. The SignPath Foundation application is
+pending. Until a signature is applied, the installer stays honestly "unsigned".
 
 Auto-update does not depend on that signature: updates carry their own signature (`docs/auto-update.md`), and a
 file the program downloads itself carries no "downloaded from the internet" mark, so SmartScreen normally does not

@@ -1,7 +1,6 @@
 # Flow Print rename: what changed, what stayed, how each choice is tested
 
-Display name: **Flow Print** (English), **فلو پرینت** (Persian). Owner: Omid Jafarpour (امید جعفرپور), proprietary (`LICENSE`, a draft
-the owner must confirm). The repository keeps its name `label-printer`.
+Display name: **Flow Print** (English), **فلو پرینت** (Persian). Owner: Omid Jafarpour (امید جعفرپور), MIT-licensed since 2026-12-10 (`LICENSE`). The repository keeps its name `label-printer`.
 
 ## Current implementation (inspected 2026-11-29, branch `claude/magical-archimedes-kapb2x` = `main` @ `4a9c651`, clean worktree)
 
@@ -47,12 +46,11 @@ are read as before, **no re-pairing**; `Run` value is written only on a fresh in
   `downloads/label-agent-experimental.template.json` ("Open Label Printer Agent now", Start-menu path) and its workflow titles.
 
 ## Licence and visibility report
-- Ownership/licence: `LICENSE` is a draft all-rights-reserved notice for the declared owner. **No MIT text ever existed** in this
-  repository's history (no LICENSE file in any commit; no "MIT License" string in any diff), so there is no historical MIT grant to
-  reconcile; `docs/security-and-signing.md` already noted "no LICENSE file".
-- **Conflict:** the repository is **public** (checked via the GitHub API, `private:false`, `license:null`). A proprietary product in a
-  public repository means the source and every release asset are world-readable. Visibility was **not** changed. Consequences:
-  release URLs are customer-accessible (good for the website handoff) and there is no private-source/token problem to solve;
-  conversely, signing keys and the unreleased code must never be assumed hidden.
+- Ownership/licence: `LICENSE` is now the standard MIT licence (owner: Omid Jafarpour), changed on 2026-12-10 on the owner's
+  instruction so the project can apply to the free open-source code-signing programme of SignPath Foundation. Earlier commits
+  carried a draft all-rights-reserved notice instead; **no MIT text ever existed in the history before this change**, so there is
+  no historical MIT grant to reconcile.
+- Visibility: the repository is **public** (`private:false`) and stays public. That is deliberate for the signing programme and for
+  customer-accessible release URLs. Signing keys and unreleased code must never be assumed hidden.
 - Third-party rights preserved: `THIRD-PARTY-NOTICES.txt` and the OFL text are untouched.
 - `Company: Flow Poshak` vs. declared owner Omid Jafarpour: unresolved; left as the owner's decision.

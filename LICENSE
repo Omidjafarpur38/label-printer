@@ -1,17 +1,21 @@
-Flow Print (فلو پرینت) — proprietary software
-Copyright (c) Omid Jafarpour (امید جعفرپور). All rights reserved.
+MIT License
 
-DRAFT NOTICE — text prepared from the owner's instruction of 2026-11-29 ("Flow Print is proprietary"); it has not
-been reviewed by a lawyer. The owner must confirm or replace it before it is relied on.
+Copyright (c) 2026 Omid Jafarpour
 
-1. No licence is granted to copy, modify, redistribute, sublicense or reverse engineer this source code or the
-   installer, except as the owner separately and expressly permits in writing. Being able to read this repository
-   (it is currently public) does not grant any such right.
-2. The earlier instruction to publish this project under the MIT licence is withdrawn. No file in this repository's
-   history ever contained an MIT licence text (checked with `git log --all -S"MIT License"` and for LICENSE* files on
-   2026-11-29), so no earlier recipient received MIT-licensed code from this repository. Copies obtained before
-   this notice are not affected by anything this notice cannot lawfully change.
-3. Third-party components keep their own licences and notices; nothing here restricts them. See
-   THIRD-PARTY-NOTICES.txt (.NET runtime: MIT; Inno Setup: Inno Setup License; Vazirmatn font: SIL OFL 1.1).
-4. The software is provided "as is", without warranty. It is experimental and has not been verified with a
-   physical label printer.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
