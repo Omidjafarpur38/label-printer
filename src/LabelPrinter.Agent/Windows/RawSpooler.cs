@@ -51,7 +51,7 @@ internal static class Winspool
 
     [DllImport("winspool.drv", SetLastError = true)]
     public static extern bool SetJob(IntPtr handle, int jobId, int level, IntPtr jobInfo, int command);
-    public const int JOB_CONTROL_DELETE = 5, JOB_CONTROL_RETAIN = 8;
+    public const int JOB_CONTROL_DELETE = 5, JOB_CONTROL_RETAIN = 8, JOB_CONTROL_RELEASE = 9;
     [DllImport("winspool.drv", EntryPoint = "GetPrinterW", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern bool GetPrinter(IntPtr handle, int level, IntPtr buffer, int size, out int needed);
 
@@ -109,6 +109,21 @@ internal static class Winspool
             var buffer = Marshal.AllocHGlobal(needed);
             try { return GetPrinter(handle, 2, buffer, needed, out _) ? Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer, 4 * IntPtr.Size)) : null; }
             finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { ClosePrinter(handle); }
+    }
+
+    /// <summary>
+    /// Removes a job we retained: a retained job ignores DELETE until it is released (seen on Windows CI), so release first, then delete.
+    /// Returns whether each request was accepted.
+    /// </summary>
+    public static (bool Released, bool Deleted) ReleaseRetained(string queue, int jobId)
+    {
+        if (!OpenPrinter(queue, out var handle, IntPtr.Zero)) return (false, false);
+        try
+        {
+            var released = SetJob(handle, jobId, 0, IntPtr.Zero, JOB_CONTROL_RELEASE);
+            return (released, SetJob(handle, jobId, 0, IntPtr.Zero, JOB_CONTROL_DELETE));
         }
         finally { ClosePrinter(handle); }
     }

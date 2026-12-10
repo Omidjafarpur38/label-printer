@@ -153,9 +153,9 @@ public sealed class WindowsSpoolerTests
         var probe = WaitForProbe(queue, id, Winspool.DocName(jobId), p => p.Kind == SpoolProbeKind.Completed);
         Check.Equal(SpoolProbeKind.Completed, probe.Kind, "retained job read as completed after printing (" + probe.Detail + ")");
         Check.Equal(SpoolProbeKind.Gone, Winspool.Probe(queue, id, Winspool.DocName(Guid.NewGuid())).Kind, "same Windows id, other document name: never matched");
-        new WindowsPlatform().SpoolerQueue.Release(queue, r.SpoolerJobRef!, jobId);
+        var (released, deleted) = Winspool.ReleaseRetained(queue, id);
         var gone = WaitForProbe(queue, id, Winspool.DocName(jobId), p => p.Kind == SpoolProbeKind.Gone);
-        Check.Equal(SpoolProbeKind.Gone, gone.Kind, "released after completion");
+        Check.Equal(SpoolProbeKind.Gone, gone.Kind, $"released after completion (release accepted {released}, delete accepted {deleted})");
         Check.Equal(SpoolProbeKind.Gone, Winspool.Probe("No Such Queue " + Guid.NewGuid().ToString("N"), id, "x").Kind, "a removed queue is Gone, not Unavailable");
     }
 

@@ -64,7 +64,7 @@ internal sealed class WindowsPlatform : IPlatform
         public void Release(string queue, string spoolerRef, Guid jobId)
         {
             // Only a job retained by us after it printed; the probe re-checks the document name first.
-            if (int.TryParse(spoolerRef, out var id) && Winspool.Probe(queue, id, Winspool.DocName(jobId)).Kind == SpoolProbeKind.Completed) Winspool.DeleteJob(queue, id);
+            if (int.TryParse(spoolerRef, out var id) && Winspool.Probe(queue, id, Winspool.DocName(jobId)).Kind == SpoolProbeKind.Completed) Winspool.ReleaseRetained(queue, id);
         }
     }
 
