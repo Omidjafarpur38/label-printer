@@ -126,4 +126,63 @@ public sealed class WindowsSpoolerTests
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
+
+    [SupportedOSPlatform("windows")]
+    private static SpoolProbe WaitForProbe(string queue, int job, string doc, Func<SpoolProbe, bool> done)
+    {
+        SpoolProbe last = new(SpoolProbeKind.Unavailable);
+        for (var i = 0; i < 120; i++) { last = Winspool.Probe(queue, job, doc); if (done(last)) return last; Thread.Sleep(250); }
+        return last;
+    }
+
+    /// <summary>The stale-job fix on a real spooler: a retained job stays listed after printing, is read as Completed, matched by document name, then released.</summary>
+    [Test] public void RetainedJobIsReadAsCompletedMatchedByDocumentNameAndReleased()
+    {
+        var (queue, file) = Target();
+        if (!OperatingSystem.IsWindows()) return;
+        if (File.Exists(file)) File.Delete(file);
+        var log = new List<string>();
+        var printer = Guid.NewGuid();
+        var jobId = Guid.NewGuid();
+        var payload = Rig.Payload(3, 5000);
+        var r = new WindowsRawSpooler(queue, printer, log.Add).Submit(new SpoolRequest(jobId, printer, PrinterLanguage.Tspl, "tspl-bitmap-v1", Transport.SpoolerRaw, payload));
+        Check.Equal(SpoolOutcome.Accepted, r.Outcome, "accepted");
+        Check.True(!log.Any(l => l.Contains("retain refused")), "Windows accepted JOB_CONTROL_RETAIN: " + string.Join(" | ", log));
+        var id = int.Parse(r.SpoolerJobRef!, System.Globalization.CultureInfo.InvariantCulture);
+        WaitForOutput(file, payload.Length);
+        var probe = WaitForProbe(queue, id, Winspool.DocName(jobId), p => p.Kind == SpoolProbeKind.Completed);
+        Check.Equal(SpoolProbeKind.Completed, probe.Kind, "retained job read as completed after printing (" + probe.Detail + ")");
+        Check.Equal(SpoolProbeKind.Gone, Winspool.Probe(queue, id, Winspool.DocName(Guid.NewGuid())).Kind, "same Windows id, other document name: never matched");
+        new WindowsPlatform().SpoolerQueue.Release(queue, r.SpoolerJobRef!, jobId);
+        var gone = WaitForProbe(queue, id, Winspool.DocName(jobId), p => p.Kind == SpoolProbeKind.Gone);
+        Check.Equal(SpoolProbeKind.Gone, gone.Kind, "released after completion");
+        Check.Equal(SpoolProbeKind.Gone, Winspool.Probe("No Such Queue " + Guid.NewGuid().ToString("N"), id, "x").Kind, "a removed queue is Gone, not Unavailable");
+    }
+
+    /// <summary>Deleting through the platform only hits our own still-pending job; a finished job is not deleted.</summary>
+    [Test] public void PlatformDeleteRefusesAJobWithAnotherDocumentName()
+    {
+        var (queue, file) = Target();
+        if (!OperatingSystem.IsWindows()) return;
+        var printer = Guid.NewGuid();
+        var jobId = Guid.NewGuid();
+        var r = new WindowsRawSpooler(queue, printer, _ => { }).Submit(new SpoolRequest(jobId, printer, PrinterLanguage.Tspl, "tspl-bitmap-v1", Transport.SpoolerRaw, Rig.Payload(4, 100)));
+        Check.Equal(SpoolOutcome.Accepted, r.Outcome, "accepted");
+        Check.True(!new WindowsPlatform().DeleteSpoolerJob(queue, r.SpoolerJobRef!, Guid.NewGuid()), "id match alone is not enough to delete");
+        var id = int.Parse(r.SpoolerJobRef!, System.Globalization.CultureInfo.InvariantCulture);
+        WaitForProbe(queue, id, Winspool.DocName(jobId), p => p.Kind == SpoolProbeKind.Completed);
+        new WindowsPlatform().SpoolerQueue.Release(queue, r.SpoolerJobRef!, jobId);
+    }
+
+    /// <summary>A4 through the driver of the CI queue. Records what the driver says; a refusal must be a clean RejectedNothingWritten.</summary>
+    [Test] public void PageTestPrintIsAcceptedOrCleanlyRefusedByTheDriver()
+    {
+        var (queue, _) = Target();
+        if (!OperatingSystem.IsWindows()) return;
+        var r = new WindowsPlatform().PrintTestPage(new Runtime.PrinterSelection(Guid.NewGuid(), queue, "tspl", 203, 210, 297, Paper: "a4"), Guid.NewGuid(), Console.WriteLine);
+        Console.WriteLine($"  page test print on '{queue}': {r.Outcome} ref {r.SpoolerJobRef} code {r.ErrorCode}");
+        Check.True(r.Outcome != SpoolOutcome.Indeterminate, "no half-sent page: " + r.ErrorCode);
+        if (r.Outcome == SpoolOutcome.Accepted && int.TryParse(r.SpoolerJobRef, out var id))
+            WaitForProbe(queue, id, "x", _ => false); // let it drain; nothing asserted about paper
+    }
 }
