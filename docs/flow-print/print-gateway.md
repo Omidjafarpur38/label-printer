@@ -54,3 +54,16 @@ Raw example: a TSPL/ZPL/ESC-POS job is unchanged and never inspected beyond the 
 - **PDF, HTML and JPEG on the Spooler adapter** (need an engine; no dependency added; they work only via QZ), calibration, per-job media/DPI from the envelope, printer discovery API, remote queue API (needs ERP changes), Credential Manager, code signing: not implemented.
 - Replay set is in memory; after restart only the 60 s window bounds replay.
 - No real printer, Windows Spooler or QZ run. No physical output observed. DPI quality at 203/300/600 is verified only as pixel arithmetic.
+
+## Test print, language guess, page printers (A4/A5)
+- **Test print** (control window, printer tab): one fixed calibration label (frame at the label edge + `FLOW PRINT TEST`, TSPL or ZPL, `Printing/TestPrint.cs`) on the
+  *saved* printer through the same RAW spooler path as ERP jobs; the window shows what Windows answered (job number, or the refusal code) and the
+  elapsed time. It is not an ERP job: never journaled, never reported, not retained in the queue.
+- **Language "Auto"**: guessed from the queue's driver name (Zebra/ZDesigner → ZPL, TSC/TSPL → TSPL), on a background task with a 5 s bound.
+  Anything else, both, or a timeout → "Unknown"; the operator chooses.
+- **A4/A5**: the queue is driven through its Windows driver (GDI): paper requested only if the driver lists it, printable area and resolution
+  read from the driver, quality left at the driver default; no DPI is entered. Today only the test page uses it. ERP jobs are **not** routed to a
+  page printer: the ERP printer contract carries TSPL/ZPL only, so the agent does not register a page printer (worker state NoPrinter with a
+  message) rather than report a made-up language. Routing cloud jobs to A4/A5 needs an ERP contract change (open request).
+- **History fields**: the envelope has no job name, form or sender; the window shows id, kind, submission time and copies. Showing the others
+  needs the ERP to add them to the envelope (open request).

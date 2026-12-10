@@ -11,7 +11,9 @@ internal static class Winspool
     public const int JOB_STATUS_PAUSED = 0x1, JOB_STATUS_ERROR = 0x2, JOB_STATUS_DELETING = 0x4, JOB_STATUS_OFFLINE = 0x20,
         JOB_STATUS_PAPEROUT = 0x40, JOB_STATUS_PRINTED = 0x80, JOB_STATUS_DELETED = 0x100, JOB_STATUS_COMPLETE = 0x1000;
     public const int PRINTER_ENUM_LOCAL = 0x2, PRINTER_ENUM_CONNECTIONS = 0x4;
-    public const int ERROR_INSUFFICIENT_BUFFER = 122, ERROR_INVALID_PARAMETER = 87;
+    public const int ERROR_INSUFFICIENT_BUFFER = 122, ERROR_INVALID_PARAMETER = 87, ERROR_INVALID_PRINTER_NAME = 1801;
+    public const int JOB_STATUS_SPOOLING = 0x8, JOB_STATUS_PRINTING = 0x10, JOB_STATUS_BLOCKED_DEVQ = 0x200, JOB_STATUS_RETAINED = 0x2000,
+        JOB_STATUS_USER_INTERVENTION = 0x10000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct DocInfo1
@@ -49,7 +51,70 @@ internal static class Winspool
 
     [DllImport("winspool.drv", SetLastError = true)]
     public static extern bool SetJob(IntPtr handle, int jobId, int level, IntPtr jobInfo, int command);
-    public const int JOB_CONTROL_DELETE = 5;
+    public const int JOB_CONTROL_DELETE = 5, JOB_CONTROL_RETAIN = 8;
+    [DllImport("winspool.drv", EntryPoint = "GetPrinterW", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool GetPrinter(IntPtr handle, int level, IntPtr buffer, int size, out int needed);
+
+    /// <summary>Document name every agent job carries; part of the job match (Windows reuses job ids).</summary>
+    public static string DocName(Guid jobId) => "LabelPrinterAgent " + jobId.ToString("D");
+
+    /// <summary>
+    /// Looks up one job by queue name + Windows job id and checks that it is still our document.
+    /// A queue that no longer exists, a missing id, or an id now naming another document is Gone; any other failure is Unavailable.
+    /// </summary>
+    public static SpoolProbe Probe(string queue, int jobId, string expectedDocument)
+    {
+        if (!OpenPrinter(queue, out var handle, IntPtr.Zero))
+            return Marshal.GetLastWin32Error() == ERROR_INVALID_PRINTER_NAME ? new(SpoolProbeKind.Gone, "queue_removed") : new(SpoolProbeKind.Unavailable);
+        try
+        {
+            if (!GetJob(handle, jobId, 1, IntPtr.Zero, 0, out var needed) && needed == 0)
+                return Marshal.GetLastWin32Error() == ERROR_INVALID_PARAMETER ? new(SpoolProbeKind.Gone, "not_listed") : new(SpoolProbeKind.Unavailable);
+            var buffer = Marshal.AllocHGlobal(needed);
+            try
+            {
+                if (!GetJob(handle, jobId, 1, buffer, needed, out _))
+                    return Marshal.GetLastWin32Error() == ERROR_INVALID_PARAMETER ? new(SpoolProbeKind.Gone, "not_listed") : new(SpoolProbeKind.Unavailable);
+                var info = Marshal.PtrToStructure<JobInfo1>(buffer);
+                if (Marshal.PtrToStringUni(info.Document) != expectedDocument) return new(SpoolProbeKind.Gone, "id_reused");
+                return Classify(info.Status);
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { ClosePrinter(handle); }
+    }
+
+    public static SpoolProbe Classify(int status)
+    {
+        var hex = "0x" + status.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+        if ((status & (JOB_STATUS_PRINTED | JOB_STATUS_COMPLETE)) != 0) return new(SpoolProbeKind.Completed, "windows job status " + hex);
+        var detail = (status & JOB_STATUS_DELETING) != 0 || (status & JOB_STATUS_DELETED) != 0 ? "deleting"
+            : (status & JOB_STATUS_OFFLINE) != 0 ? "offline"
+            : (status & JOB_STATUS_PAPEROUT) != 0 ? "paper_out"
+            : (status & (JOB_STATUS_ERROR | JOB_STATUS_BLOCKED_DEVQ | JOB_STATUS_USER_INTERVENTION)) != 0 ? "error"
+            : (status & JOB_STATUS_PAUSED) != 0 ? "paused"
+            : (status & JOB_STATUS_PRINTING) != 0 ? "printing"
+            : (status & JOB_STATUS_SPOOLING) != 0 ? "spooling" : "queued";
+        return new(SpoolProbeKind.Pending, detail);
+    }
+
+    /// <summary>Driver name of a queue (PRINTER_INFO_2.pDriverName), or null.</summary>
+    public static string? DriverName(string queue)
+    {
+        if (!OpenPrinter(queue, out var handle, IntPtr.Zero)) return null;
+        try
+        {
+            GetPrinter(handle, 2, IntPtr.Zero, 0, out var needed);
+            if (needed == 0) return null;
+            var buffer = Marshal.AllocHGlobal(needed);
+            try { return GetPrinter(handle, 2, buffer, needed, out _) ? Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer, 4 * IntPtr.Size)) : null; }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { ClosePrinter(handle); }
+    }
+
+    /// <summary>Asks the spooler to keep a job listed after it prints, so its completion can still be read. False if refused.</summary>
+    public static bool Retain(IntPtr printer, int jobId) => SetJob(printer, jobId, 0, IntPtr.Zero, JOB_CONTROL_RETAIN);
 
     /// <summary>Asks the Windows spooler to delete one job. True if the spooler accepted the request.</summary>
     public static bool DeleteJob(string queue, int jobId)
@@ -105,11 +170,11 @@ internal static class Winspool
 /// "Accepted" means the Windows spooler holds the job. It does not mean a label came out.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsRawSpooler(string queue, Guid erpPrinterId, Action<string> log) : ISpooler
+internal sealed class WindowsRawSpooler(string queue, Guid erpPrinterId, Action<string> log, bool retain = true) : ISpooler
 {
     private const int Chunk = 64 * 1024;
 
-    /// <summary>Spooler job ids of documents submitted by this process, for completion watching.</summary>
+    /// <summary>Spooler job ids of documents submitted by this process (diagnostics; completion is read from the ledger, see SpoolerWatch).</summary>
     public Dictionary<Guid, int> Submitted { get; } = [];
 
     public SpoolResult Submit(SpoolRequest request)
@@ -124,10 +189,12 @@ internal sealed class WindowsRawSpooler(string queue, Guid erpPrinterId, Action<
         var docStarted = false;
         try
         {
-            var doc = new Winspool.DocInfo1 { DocName = "LabelPrinterAgent " + request.JobId.ToString("D"), OutputFile = null, Datatype = "RAW" };
+            var doc = new Winspool.DocInfo1 { DocName = Winspool.DocName(request.JobId), OutputFile = null, Datatype = "RAW" };
             var spoolJob = Winspool.StartDocPrinter(printer, 1, ref doc);
             if (spoolJob == 0) return Fail(SpoolOutcome.RejectedNothingWritten, "SPOOLER_STARTDOC_FAILED");
             docStarted = true;
+            // Before any byte: the job cannot finish and vanish before we read "printed". Refusal only costs evidence (job may end Unknown).
+            if (retain && !Winspool.Retain(printer, spoolJob)) log($"spooler: retain refused for job {spoolJob} (win32 {Marshal.GetLastWin32Error()}); completion may not be observable");
             if (!Winspool.StartPagePrinter(printer)) return AbortBeforeWrite(printer, "SPOOLER_STARTPAGE_FAILED");
 
             using var pin = request.Payload.Pin();

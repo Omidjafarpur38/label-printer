@@ -192,10 +192,17 @@ internal sealed class UiServer : IDisposable
         {
             case "pair": result = _service.Pair(Str("origin"), Str("code"), Str("name")); break;
             case "unpair": result = Bool("confirm") ? _service.Unpair() : new(false, "تأیید لازم است."); break;
-            case "printer":
+            case "printer" when parts.Length == 2:
                 var dpi = Num("dpi");
-                result = double.IsNaN(dpi) ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), (int)dpi, Num("widthMm"), Num("heightMm"));
+                var paper = Str("paper");
+                result = double.IsNaN(dpi) && paper is "" or "label" ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), double.IsNaN(dpi) ? 0 : (int)dpi, Num("widthMm"), Num("heightMm"), paper);
                 break;
+            // A fixed calibration print on the saved printer; not an ERP job, never journaled, never a resubmission.
+            case "printer" when parts.Length == 3 && parts[2] == "test": result = Bool("confirm") ? _service.TestPrint() : new(false, "تأیید لازم است."); break;
+            case "printer" when parts.Length == 3 && parts[2] == "detect":
+                var language = _service.DetectLanguage(Str("queue"));
+                SendJson(ctx, 200, new { ok = true, language, message = language == "unknown" ? "زبان چاپگر معلوم نشد؛ خودتان انتخاب کنید." : $"به نظر می‌رسد زبان چاپگر {language.ToUpperInvariant()} است (از روی نام درایور). در صورت تردید با چاپ آزمایشی بررسی کنید." });
+                return;
             case "pause": result = _service.SetPaused(Bool("paused")); break;
             case "autostart": result = _service.SetAutostart(Bool("enabled")); break;
             case "quarantine": result = Bool("confirm") ? _service.ClearQuarantine() : new(false, "تأیید لازم است."); break;
@@ -203,8 +210,8 @@ internal sealed class UiServer : IDisposable
             case "update" when parts.Length == 3 && parts[2] == "install": result = Bool("confirm") ? _service.Updates.Install() : new(false, "تأیید لازم است."); break;
             case "quit": QuitRequested.Set(); result = new(true, "برنامه بسته می‌شود."); break;
             case "jobs" when parts.Length == 4 && Guid.TryParseExact(parts[2], "D", out var id):
-                // Exactly two job actions exist. There is deliberately no resubmit/retry route.
-                if (parts[3] == "cancel") result = _service.CancelJob(id);
+                // Exactly two job actions exist (spooler-delete is the in-queue cancel). There is deliberately no resubmit/retry route.
+                if (parts[3] == "cancel") result = _service.CancelJob(id, Bool("confirm"));
                 else if (parts[3] == "spooler-delete") result = Bool("confirm") ? _service.DeleteFromSpooler(id) : new(false, "تأیید لازم است.");
                 else { SendJson(ctx, 404, new { error = "not found" }); return; }
                 break;
@@ -234,7 +241,7 @@ internal sealed class UiServer : IDisposable
         catch (ObjectDisposedException) { /* worker is stopping */ }
 
         IReadOnlyList<string> queues;
-        try { queues = _service.Platform.Queues(); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { queues = []; }
+        try { queues = _service.Queues(); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { queues = []; }
 
         return new
         {
@@ -245,12 +252,15 @@ internal sealed class UiServer : IDisposable
             erpReachable = _service.ErpReachable,
             lastCleanAt = _service.LastCleanAt,
             paired = identity is null ? null : new { agentId = identity.AgentId, keyId = _service.CredentialKeyId(), pairedAt = identity.PairedAt, name = identity.DisplayName },
-            printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm } : null,
+            printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm, paper = p.Paper } : null,
             queues,
             autostart = _service.Platform.AutostartEnabled,
             quarantine,
             outbox = new { accepts = pendingAccepts, events = pendingEvents },
-            jobs = jobs.OrderByDescending(j => j.UpdatedAt).Take(100).Select(j => new
+            // Active (not yet resolved) jobs are all listed; resolved ones move to history, newest 100. The journal keeps every job.
+            jobs = jobs.Where(j => j.State is JobState.Accepted or JobState.Submitting or JobState.SubmittedToSpooler).OrderByDescending(j => j.UpdatedAt)
+                .Concat(jobs.Where(j => j.State is not (JobState.Accepted or JobState.Submitting or JobState.SubmittedToSpooler)).OrderByDescending(j => j.UpdatedAt).Take(100))
+                .Select(j => new
             {
                 id = j.Key.JobId,
                 state = JobStateMachine.WireName(j.State),
@@ -261,6 +271,8 @@ internal sealed class UiServer : IDisposable
                 updatedAt = j.UpdatedAt,
                 error = j.LastErrorCode,
                 spoolerJobRef = j.SpoolerJobRef,
+                spoolerStatus = _service.Watch.Status(j.Key.JobId),
+                cancelRequested = _service.Watch.CancelRequested(j.Key.JobId),
                 blocked = j.Block is null ? null : new { code = j.Block.Code, count = j.Block.Count },
             }),
             update = new

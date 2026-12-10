@@ -3,12 +3,18 @@ const $ = (id) => document.getElementById(id);
 const JOB_STATE = {
   accepted_by_agent: ['در انتظار ارسال به چاپگر', 'st-wait'],
   submitting: ['در حال ارسال…', 'st-wait'],
-  submitted_to_spooler: ['به صف ویندوز رفت (چاپ‌شدن تأیید نشده)', 'st-wait'],
-  confirmed_completed: ['چاپ‌شده (تأیید ویندوز)', 'st-ok'],
+  submitted_to_spooler: ['در صف ویندوز (پایان چاپ هنوز گزارش نشده)', 'st-wait'],
+  confirmed_completed: ['چاپ‌شده (گزارش ویندوز)', 'st-ok'],
   failed: ['ناموفق — چیزی چاپ نشد', 'st-bad'],
-  cancelled: ['لغو شد', 'st-bad'],
+  cancelled: ['لغو شد — چیزی چاپ نشد', 'st-bad'],
   unknown: ['نتیجه نامعلوم — خودکار دوباره چاپ نمی‌شود', 'st-bad'],
 };
+const SPOOL_STATUS = {
+  offline: 'چاپگر خاموش یا جدا است', paper_out: 'کاغذ تمام شده', error: 'چاپگر خطا دارد', paused: 'صف چاپگر متوقف است',
+  printing: 'در حال چاپ', spooling: 'در حال آماده‌سازی', queued: 'در نوبت', deleting: 'در حال حذف از صف', unavailable: 'صف ویندوز الان جواب نمی‌دهد',
+};
+const PAPER_MM = { a4: [210, 297], a5: [148, 210] };
+const ACTIVE = new Set(['accepted_by_agent', 'submitting', 'submitted_to_spooler']);
 const WORKER = {
   Running: ['در حال کار', 'ok'], Starting: ['در حال اتصال…', 'warn'], Stopped: ['متوقف', 'warn'],
   NotPaired: ['نیاز به اتصال', 'warn'], NoPrinter: ['نیاز به انتخاب چاپگر', 'warn'], PrinterMissing: ['چاپگر پیدا نشد', 'bad'],
@@ -76,8 +82,12 @@ function render(s) {
     if (s.queues.includes(old)) sel.value = old;
   }
   if (s.printer && !formsFilled) {
-    $('in-language').value = s.printer.language; $('in-dpi').value = String(s.printer.dpi);
-    $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm; formsFilled = true;
+    $('in-paper').value = s.printer.paper || 'label';
+    if (!s.printer.paper) {
+      $('in-language').value = s.printer.language; $('in-dpi').value = String(s.printer.dpi);
+      $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm;
+    }
+    formsFilled = true; updatePreview();
   }
   $('card-printer').querySelector('h2').lastChild.textContent = ' چاپگر' + (s.printer ? ' — ' + s.printer.queue : ' (انتخاب نشده)');
 
@@ -119,36 +129,44 @@ const WAIT = new Set(['accepted_by_agent', 'submitting']);
 const BAD = new Set(['failed', 'cancelled', 'unknown']);
 const fa = (n) => Number(n).toLocaleString('fa-IR');
 function renderJobs(jobs) {
-  const list = $('jobs'); list.replaceChildren();
-  $('no-jobs').hidden = jobs.length > 0;
+  const active = jobs.filter((j) => ACTIVE.has(j.state)), done = jobs.filter((j) => !ACTIVE.has(j.state));
+  $('no-jobs').hidden = active.length > 0;
+  $('history-count').textContent = fa(done.length);
   $('st-wait').textContent = String(jobs.filter((j) => WAIT.has(j.state)).length);
   $('st-queue').textContent = String(jobs.filter((j) => j.state === 'submitted_to_spooler').length);
   $('st-done').textContent = String(jobs.filter((j) => DONE.has(j.state)).length);
   $('st-bad').textContent = String(jobs.filter((j) => BAD.has(j.state)).length);
-  for (const j of jobs) {
+  $('jobs').replaceChildren(...active.map(jobItem));
+  $('history').replaceChildren(...done.map(jobItem));
+}
+function jobItem(j) {
     const li = document.createElement('li'); li.className = 'job';
     const head = document.createElement('div'); head.className = 'head';
     const [text, cls] = JOB_STATE[j.state] || [j.state, ''];
     const st = document.createElement('span'); st.className = 'state ' + cls; st.textContent = text; head.appendChild(st);
-    if (j.reprint) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'چاپ مجدد'; head.appendChild(b); }
+    const badge = (t) => { const b = document.createElement('span'); b.className = 'badge'; b.textContent = t; head.appendChild(b); };
+    if (j.reprint) badge('چاپ مجدد');
+    if (j.cancelRequested) badge('درخواست لغو فرستاده شد؛ منتظر ویندوز');
+    if (j.spoolerStatus && SPOOL_STATUS[j.spoolerStatus]) badge(SPOOL_STATUS[j.spoolerStatus]);
     const when = document.createElement('span'); when.className = 'when'; when.textContent = fmt(j.updatedAt || j.createdAt); head.appendChild(when);
     li.appendChild(head);
 
     const acts = document.createElement('div'); acts.className = 'acts';
     if (j.state === 'accepted_by_agent') acts.appendChild(button('لغو', 'btn small danger', () => cancelJob(j)));
-    if (j.state === 'submitted_to_spooler' && j.spoolerJobRef) acts.appendChild(button('حذف از صف ویندوز', 'btn small secondary', () => deleteJob(j)));
+    if (j.state === 'submitted_to_spooler' && j.spoolerJobRef && !j.cancelRequested) acts.appendChild(button('لغو از صف ویندوز', 'btn small secondary', () => cancelQueued(j)));
     li.appendChild(acts);
 
     const meta = document.createElement('div'); meta.className = 'meta';
     const add = (label, value, ltr) => { const s = document.createElement('span'); s.append(label + ': '); const v = document.createElement(ltr ? 'bdi' : 'span'); if (ltr) v.dir = 'ltr'; v.textContent = value; s.appendChild(v); meta.appendChild(s); };
     add('کار', j.id.slice(0, 8), true);
+    if (j.kind) add('نوع', j.kind, true);
+    add('زمان ثبت', fmt(j.createdAt), false);
     add('تعداد نسخه', fa(j.copies));
     if (j.spoolerJobRef) add('شماره در صف ویندوز', String(j.spoolerJobRef), true);
     if (j.error) add('کد خطا', j.error, true);
     if (j.blocked) add('گزارش به سرور گیر کرده', fa(j.blocked.count) + ' بار', false);
     li.appendChild(meta);
-    list.appendChild(li);
-  }
+    return li;
 }
 function button(text, cls, fn) { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', fn); return b; }
 
@@ -157,10 +175,56 @@ async function act(promise) {
   catch (e) { if (e.message !== 'auth') toast('ارتباط با برنامه برقرار نشد.', false); }
 }
 function cancelJob(j) { if (confirm('این کار لغو شود؟ چیزی برای چاپ فرستاده نمی‌شود.')) act(api(`/api/jobs/${j.id}/cancel`, {})); }
-function deleteJob(j) {
-  if (confirm('کار از صف چاپ ویندوز حذف شود؟\nممکن است بخشی از آن چاپ شده باشد؛ وضعیت «نامعلوم» ثبت می‌شود و دوباره ارسال نمی‌شود.'))
-    act(api(`/api/jobs/${j.id}/spooler-delete`, { confirm: true }));
+function cancelQueued(j) {
+  if (confirm('از ویندوز خواسته شود همین کار را از صف حذف کند؟\nاگر چاپ پیش‌تر تمام شده باشد «چاپ‌شده» ثبت می‌شود؛ اگر بخشی چاپ شده باشد «نتیجه نامعلوم». کار دوباره ارسال نمی‌شود.'))
+    act(api(`/api/jobs/${j.id}/cancel`, { confirm: true }));
 }
+
+function updatePreview() {
+  const paper = $('in-paper').value, page = paper !== 'label';
+  $('label-fields').hidden = page; $('page-note').hidden = !page;
+  for (const id of ['in-width', 'in-height']) $(id).required = !page;
+  const [w, h] = page ? PAPER_MM[paper] : [Number($('in-width').value), Number($('in-height').value)];
+  const box = $('paper'), ok = w > 0 && h > 0;
+  box.style.visibility = ok ? '' : 'hidden'; if (!ok) return;
+  const k = Math.min(180 / w, 150 / h); // fits the 210×170 preview box, keeping the real ratio
+  box.style.width = Math.max(6, Math.round(w * k)) + 'px'; box.style.height = Math.max(6, Math.round(h * k)) + 'px';
+  $('paper-size').textContent = `${w} × ${h} mm` + (page ? ' ' + paper.toUpperCase() : '');
+}
+for (const id of ['in-width', 'in-height']) $(id).addEventListener('input', updatePreview);
+$('in-paper').addEventListener('change', updatePreview);
+updatePreview();
+
+$('btn-detect').addEventListener('click', async () => {
+  const b = $('btn-detect'), note = $('detect-note');
+  b.disabled = true; note.textContent = 'در حال پرسیدن از ویندوز…';
+  try {
+    const r = await api('/api/printer/detect', { queue: $('in-queue').value });
+    const lang = r.data && r.data.language;
+    if (lang === 'tspl' || lang === 'zpl') $('in-language').value = lang;
+    note.textContent = lang === 'tspl' || lang === 'zpl' ? r.message : 'نامعلوم — زبان را خودتان از دفترچه‌ی چاپگر انتخاب کنید.';
+  } catch (e) { note.textContent = 'نامعلوم — زبان را خودتان انتخاب کنید.'; }
+  finally { b.disabled = false; }
+});
+function printerFormBody() {
+  const paper = $('in-paper').value;
+  return paper !== 'label' ? { queue: $('in-queue').value, paper }
+    : { queue: $('in-queue').value, paper, language: $('in-language').value, dpi: Number($('in-dpi').value), widthMm: Number($('in-width').value), heightMm: Number($('in-height').value) };
+}
+function formMatchesSaved() {
+  const p = current && current.printer, f = printerFormBody();
+  if (!p || p.queue !== f.queue || (p.paper || 'label') !== f.paper) return false;
+  return f.paper !== 'label' || (p.language === f.language && p.dpi === f.dpi && p.widthMm === f.widthMm && p.heightMm === f.heightMm);
+}
+$('btn-test').addEventListener('click', async () => {
+  if (!formMatchesSaved()) { toast('اول تغییرها را با «ذخیره چاپگر» ذخیره کنید؛ چاپ آزمایشی روی تنظیم ذخیره‌شده انجام می‌شود.', false); return; }
+  if (!confirm('یک برگه‌ی آزمایشی روی «' + current.printer.queue + '» چاپ شود؟\nاین کار به سامانه گزارش نمی‌شود.')) return;
+  const b = $('btn-test'), out = $('test-result');
+  b.disabled = true; out.textContent = 'در حال فرستادن به ویندوز…'; out.className = 'small';
+  const r = await act(api('/api/printer/test', { confirm: true }));
+  b.disabled = false;
+  out.textContent = r ? r.message : ''; out.className = 'small ' + (r && r.ok ? 'st-ok' : 'st-bad');
+});
 
 $('connect-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -172,9 +236,8 @@ $('btn-unpair').addEventListener('click', () => { if (confirm('اتصال این
 $('printer-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (current && current.printer && current.printer.queue !== $('in-queue').value && !confirm('چاپگر عوض شود؟ کارهای در انتظار چاپگر قبلی ناموفق ثبت می‌شوند.')) return;
-  const r = await act(api('/api/printer', { queue: $('in-queue').value, language: $('in-language').value, dpi: Number($('in-dpi').value), widthMm: Number($('in-width').value), heightMm: Number($('in-height').value) }));
-  formsFilled = false;
-  if (r && r.ok) showTab('control');
+  const r = await act(api('/api/printer', printerFormBody()));
+  formsFilled = false; // the test-print button stays here, next to the saved settings
 });
 $('btn-up-check').addEventListener('click', () => act(api('/api/update/check', {})));
 $('btn-up-later').addEventListener('click', () => { if (current && current.update) dismissedUpdate = current.update.version || ''; $('update-banner').hidden = true; });

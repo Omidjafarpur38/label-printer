@@ -55,17 +55,38 @@
     <h2>چاپگر</h2>
     <p class="muted">برنامه فقط روی چاپگری که اینجا انتخاب می‌کنید چاپ می‌کند و هرگز از چاپگر پیش‌فرض ویندوز استفاده نمی‌کند.</p>
     <form id="printer-form">
-      <label>چاپگر <select id="in-queue" required></select></label>
-      <div class="row">
-        <label>زبان چاپگر <select id="in-language"><option value="tspl">TSPL</option><option value="zpl">ZPL</option></select></label>
-        <label>رزولوشن <select id="in-dpi"><option>203</option><option>300</option><option>600</option></select></label>
+      <div class="printer-grid">
+        <div>
+          <div class="row">
+            <label>چاپگر <select id="in-queue" required></select></label>
+            <label>نوع کاغذ <select id="in-paper"><option value="label">لیبل (رول)</option><option value="a4">A4</option><option value="a5">A5</option></select></label>
+          </div>
+          <div id="label-fields">
+            <div class="row">
+              <label>زبان چاپگر
+                <span class="lang-line"><select id="in-language"><option value="tspl">TSPL</option><option value="zpl">ZPL</option></select><button type="button" id="btn-detect" class="icon-btn" title="تشخیص خودکار زبان" aria-label="تشخیص خودکار زبان">⟳</button><span class="small muted">خودکار</span></span>
+              </label>
+              <label>رزولوشن <select id="in-dpi"><option>203</option><option>300</option><option>600</option></select></label>
+            </div>
+            <p id="detect-note" class="hint" aria-live="polite"></p>
+            <div class="row">
+              <label>عرض لیبل (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="50" required></label>
+              <label>ارتفاع لیبل (mm) <input id="in-height" type="number" min="5" max="300" step="0.1" value="30" required></label>
+            </div>
+          </div>
+          <p id="page-note" class="muted small" hidden>اندازه‌ی کاغذ، حاشیه‌ی قابل چاپ و کیفیت را درایور ویندوز تعیین می‌کند؛ رزولوشن لازم نیست. فعلاً فقط چاپ آزمایشی روی این چاپگر انجام می‌شود و کارهای سامانه روی چاپگر لیبل چاپ می‌شوند.</p>
+        </div>
+        <figure class="preview" aria-label="پیش‌نمایش اندازه">
+          <div class="paper-box"><div id="paper" class="paper"><bdi id="paper-size" dir="ltr"></bdi></div></div>
+          <figcaption class="muted small">پیش‌نمایش با نسبت واقعی</figcaption>
+        </figure>
       </div>
-      <div class="row">
-        <label>عرض لیبل (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="50" required></label>
-        <label>ارتفاع لیبل (mm) <input id="in-height" type="number" min="5" max="300" step="0.1" value="30" required></label>
+      <div class="acts-row">
+        <button class="btn" type="submit">ذخیره چاپگر</button>
+        <button type="button" id="btn-test" class="btn secondary">چاپ آزمایشی</button>
+        <span id="test-result" class="small" aria-live="polite"></span>
       </div>
-      <p class="muted">زبان و رزولوشن را شما اعلام می‌کنید؛ برنامه نمی‌تواند درستی آن را از چاپگر بفهمد. اشتباه، لیبل خراب یا چاپ بی‌معنی می‌دهد.</p>
-      <button class="btn" type="submit">ذخیره چاپگر</button>
+      <p class="muted small">زبان و رزولوشن را شما اعلام می‌کنید. اگر مطمئن نیستید، «چاپ آزمایشی» بزنید: باید یک کادر دور لبه‌ی لیبل و نوشته‌ی FLOW PRINT TEST بیرون بیاید.</p>
     </form>
   </section>
 
@@ -80,9 +101,14 @@
       <div class="stat ok"><b id="st-done">۰</b><span>چاپ‌شده</span></div>
       <div class="stat bad"><b id="st-bad">۰</b><span>ناموفق / نامعلوم</span></div>
     </div>
-    <ul class="jobs" id="jobs" aria-label="فهرست کارهای چاپ"></ul>
-    <p id="no-jobs" class="muted empty">هنوز کاری نیامده است. وقتی از سامانه چاپ بزنید، اینجا دیده می‌شود.</p>
-    <p class="muted small">«به صف ویندوز رفت» یعنی ویندوز کار را گرفته؛ تضمین نمی‌کند لیبل بیرون آمده باشد. کار «نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود؛ چاپ دوباره فقط از سامانه و به‌صورت کار جدید انجام می‌شود.</p>
+    <h3 class="sub">کارهای جاری</h3>
+    <ul class="jobs" id="jobs" aria-label="کارهای جاری"></ul>
+    <p id="no-jobs" class="muted empty">کار جاری‌ای نیست. وقتی از سامانه چاپ بزنید، اینجا دیده می‌شود.</p>
+    <details class="history" id="history-box">
+      <summary>سابقه‌ی کارها (<span id="history-count">۰</span>)</summary>
+      <ul class="jobs" id="history" aria-label="سابقه‌ی کارها"></ul>
+    </details>
+    <p class="muted small">«در صف ویندوز» یعنی ویندوز کار را گرفته، نه اینکه لیبل بیرون آمده. «چاپ‌شده» یعنی خود ویندوز پایان چاپ را گزارش داده. کار «نتیجه نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود؛ چاپ دوباره فقط از سامانه و به‌صورت کار جدید انجام می‌شود.</p>
   </section>
 
   <section class="card" id="card-control">
@@ -140,9 +166,11 @@
 
     <h3>قدم ۳ — تب «۲ چاپگر»</h3>
     <ol>
-      <li>چاپگر لیبل را از فهرست انتخاب کنید. برنامه هرگز از چاپگر پیش‌فرض ویندوز استفاده نمی‌کند.</li>
-      <li>زبان چاپگر (TSPL یا ZPL)، رزولوشن (معمولاً ۲۰۳) و اندازه‌ی لیبل را طبق دفترچه‌ی چاپگر وارد کنید. برنامه نمی‌تواند درستی آن را بفهمد؛ اشتباه یعنی لیبل خراب.</li>
-      <li>«ذخیره چاپگر» را بزنید.</li>
+      <li>چاپگر را از فهرست انتخاب کنید. برنامه هرگز از چاپگر پیش‌فرض ویندوز استفاده نمی‌کند.</li>
+      <li><b>نوع کاغذ:</b> برای چاپگر لیبل «لیبل (رول)»، برای چاپگر معمولی «A4» یا «A5». در A4 و A5 اندازه، حاشیه و کیفیت را درایور ویندوز تعیین می‌کند و رزولوشن نمی‌خواهد.</li>
+      <li><b>زبان چاپگر:</b> دکمه‌ی کوچک ⟳ کنار «خودکار» زبان را از روی نام درایور حدس می‌زند. اگر «نامعلوم» گفت، از دفترچه‌ی چاپگر نگاه کنید و خودتان انتخاب کنید (Zebra معمولاً ZPL، TSC معمولاً TSPL).</li>
+      <li>رزولوشن (معمولاً ۲۰۳) و اندازه‌ی لیبل را وارد کنید. کادر کنار فرم، شکل لیبل را با همان نسبت نشان می‌دهد.</li>
+      <li>«ذخیره چاپگر» و بعد «چاپ آزمایشی» را بزنید. پیام زیر دکمه می‌گوید ویندوز کار را گرفت یا نه. باید کادری دور لبه‌ی لیبل و نوشته‌ی FLOW PRINT TEST بیرون بیاید؛ اگر کادر بیرون زد یا چیزی بی‌معنی چاپ شد، زبان یا اندازه اشتباه است.</li>
     </ol>
 
     <h3>قدم ۴ — آزمون</h3>
@@ -154,10 +182,12 @@
     <h3>کارهای روزمره</h3>
     <ul>
       <li><b>توقف ارسال:</b> مثلاً هنگام عوض کردن کاغذ. کار جدیدی گرفته یا چاپ نمی‌شود.</li>
-      <li><b>لغو کار:</b> فقط کارهایی که هنوز به چاپگر نرفته‌اند.</li>
+      <li><b>لغو کار:</b> کاری که هنوز به چاپگر نرفته، فوراً لغو می‌شود. کاری که در صف ویندوز است، فقط «درخواست حذف» برایش فرستاده می‌شود؛ اگر ویندوز بگوید چاپ تمام شده بود، «چاپ‌شده» ثبت می‌شود و اگر کار بدون گزارش پایان از صف برود، «نتیجه نامعلوم».</li>
+      <li><b>سابقه:</b> کارهای تمام‌شده از فهرست جاری بیرون می‌روند و در «سابقه‌ی کارها» با نوع، زمان ثبت و تعداد نسخه می‌مانند.</li>
       <li><b>بستن پنجره:</b> برنامه در پس‌زمینه کار می‌کند. برای بستن کامل، «بستن کامل برنامه» را بزنید.</li>
       <li><b>اجرا با ویندوز:</b> با تیک در تب ۳ روشن/خاموش می‌شود.</li>
-      <li><b>کار «نامعلوم»:</b> هرگز خودکار دوباره چاپ نمی‌شود. لیبل را ببینید و اگر لازم بود از سامانه کار جدید بسازید.</li>
+      <li><b>کار «نتیجه نامعلوم»:</b> یعنی کار از صف ویندوز رفت ولی ویندوز پایان چاپ را گزارش نکرد (مثلاً چاپگر جدا شد یا صف پاک شد). هرگز خودکار دوباره چاپ نمی‌شود. لیبل را ببینید و اگر لازم بود از سامانه کار جدید بسازید.</li>
+      <li><b>چاپگر خاموش یا جدا:</b> کار در صف می‌ماند و کنارش علت نوشته می‌شود. چیزی دوباره فرستاده نمی‌شود.</li>
     </ul>
 
     <details class="privacy" id="privacy">

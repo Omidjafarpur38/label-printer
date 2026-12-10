@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using LabelPrinter.Agent.Core;
-using LabelPrinter.Agent.Core.Jobs;
+using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Runtime;
 using LabelPrinter.Agent.Core.Spooling;
 using LabelPrinter.Agent.Windows;
@@ -15,11 +15,16 @@ internal interface IPlatform
     /// <summary>False only for the development stand-in, which has no real queues to check.</summary>
     bool RequiresExistingQueue { get; }
     IReadOnlyList<string> Queues();
-    ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log);
-    /// <summary>Called between cycles; the Windows implementation reports completion only when the spooler itself says so.</summary>
-    void WatchSpooler(JobLedger ledger, ISpooler spooler, string queue, Action<string> log);
-    /// <summary>Best-effort delete of a job from the OS print queue.</summary>
-    bool DeleteSpoolerJob(string queue, string spoolerRef);
+    /// <param name="retain">Keep the job listed after it prints so completion can be read (ledger jobs); false for test prints.</param>
+    ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log, bool retain = true);
+    /// <summary>Read access to the OS queue for completion/disappearance (see SpoolerWatch).</summary>
+    ISpoolerQueue SpoolerQueue { get; }
+    /// <summary>Asks the OS queue to delete one job, matched by queue, OS job id and our document name. A request, not a confirmation.</summary>
+    bool DeleteSpoolerJob(string queue, string spoolerRef, Guid jobId);
+    /// <summary>One calibration page through the page printer's driver (A4/A5).</summary>
+    SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log);
+    /// <summary>The queue's driver name, for a language guess. May block on a network queue: call off the request thread.</summary>
+    string? DriverName(string queue);
     bool AutostartEnabled { get; }
     void SetAutostart(bool enabled);
     void OpenWindow(string url, string profileDir);
@@ -37,34 +42,31 @@ internal sealed class WindowsPlatform : IPlatform
     public bool RequiresExistingQueue => true;
     public IReadOnlyList<string> Queues() => Winspool.PrinterNames();
 
-    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log) =>
-        new WindowsRawSpooler(printer.Queue, erpPrinterId, log);
+    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log, bool retain = true) =>
+        new WindowsRawSpooler(printer.Queue, erpPrinterId, log, retain);
 
-    public void WatchSpooler(JobLedger ledger, ISpooler spooler, string queue, Action<string> log)
+    public ISpoolerQueue SpoolerQueue { get; } = new WindowsSpoolerQueue();
+
+    /// <summary>Deletes only after re-reading the job: same queue, same id, our document name, not yet complete (no reused id is ever hit).</summary>
+    public bool DeleteSpoolerJob(string queue, string spoolerRef, Guid jobId) =>
+        int.TryParse(spoolerRef, out var id) && Winspool.Probe(queue, id, Winspool.DocName(jobId)).Kind == SpoolProbeKind.Pending && Winspool.DeleteJob(queue, id);
+
+    public SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log) =>
+        PagePrinter.PrintTestPage(printer.Queue, printer.Paper ?? PaperSizes.A4, jobId, log);
+
+    public string? DriverName(string queue) => Winspool.DriverName(queue);
+
+    private sealed class WindowsSpoolerQueue : ISpoolerQueue
     {
-        if (spooler is not WindowsRawSpooler raw) return;
-        foreach (var (jobId, spoolJob) in raw.Submitted.ToList())
+        public SpoolProbe Probe(string queue, string spoolerRef, Guid jobId) =>
+            int.TryParse(spoolerRef, out var id) ? Winspool.Probe(queue, id, Winspool.DocName(jobId)) : new(SpoolProbeKind.Gone, "no_windows_job_id");
+
+        public void Release(string queue, string spoolerRef, Guid jobId)
         {
-            if (ledger.Find(jobId) is not { State: JobState.SubmittedToSpooler }) { raw.Submitted.Remove(jobId); continue; }
-            var status = Winspool.JobStatus(queue, spoolJob);
-            if (status is null) { raw.Submitted.Remove(jobId); continue; } // gone from the queue: proves nothing
-            if ((status & (Winspool.JOB_STATUS_PRINTED | Winspool.JOB_STATUS_COMPLETE)) != 0)
-            {
-                ledger.ConfirmCompleted(jobId, new Evidence(Evidence.SpoolerReportedComplete, "windows job status 0x" + status.Value.ToString("X", System.Globalization.CultureInfo.InvariantCulture)));
-                raw.Submitted.Remove(jobId);
-                log($"job {jobId}: spooler reports complete");
-            }
-            else if ((status & (Winspool.JOB_STATUS_DELETING | Winspool.JOB_STATUS_DELETED)) != 0)
-            {
-                ledger.MarkUnknown(jobId, "SPOOLER_JOB_DELETED");
-                raw.Submitted.Remove(jobId);
-                log($"job {jobId}: deleted from the spooler queue; outcome unknown");
-            }
+            // Only a job retained by us after it printed; the probe re-checks the document name first.
+            if (int.TryParse(spoolerRef, out var id) && Winspool.Probe(queue, id, Winspool.DocName(jobId)).Kind == SpoolProbeKind.Completed) Winspool.DeleteJob(queue, id);
         }
     }
-
-    public bool DeleteSpoolerJob(string queue, string spoolerRef) =>
-        int.TryParse(spoolerRef, out var id) && Winspool.DeleteJob(queue, id);
 
     public bool AutostartEnabled => Autostart.Current() is not null;
 
@@ -155,9 +157,18 @@ internal sealed class DevPlatform : IPlatform
     private bool _autostart;
     public bool RequiresExistingQueue => false;
     public IReadOnlyList<string> Queues() => ["Dev Queue"];
-    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log) => new DevDiscardSpooler(log);
-    public void WatchSpooler(JobLedger ledger, ISpooler spooler, string queue, Action<string> log) { }
-    public bool DeleteSpoolerJob(string queue, string spoolerRef) => false;
+    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log, bool retain = true) => new DevDiscardSpooler(log);
+    public ISpoolerQueue SpoolerQueue { get; } = new NoQueue();
+    public bool DeleteSpoolerJob(string queue, string spoolerRef, Guid jobId) => false;
+    public SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log) => new(SpoolOutcome.RejectedNothingWritten, ErrorCode: "NO_PAGE_PRINTER_OFF_WINDOWS");
+    public string? DriverName(string queue) => null;
+
+    /// <summary>The discarding dev spooler keeps nothing, so its jobs are never listed: they stay "in the queue" (no evidence either way).</summary>
+    private sealed class NoQueue : ISpoolerQueue
+    {
+        public SpoolProbe Probe(string queue, string spoolerRef, Guid jobId) => new(SpoolProbeKind.Unavailable);
+        public void Release(string queue, string spoolerRef, Guid jobId) { }
+    }
     public bool AutostartEnabled => _autostart;
     public void SetAutostart(bool enabled) => _autostart = enabled;
     public void OpenWindow(string url, string profileDir) => Console.WriteLine("open " + url);

@@ -76,3 +76,16 @@ bdi,.ltr{unicode-bidi:isolate}
 .privacy{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:var(--bg)}
 .privacy summary{cursor:pointer;list-style-position:inside}.privacy summary h3{display:inline;margin:0;font-size:15px}
 .privacy p{margin:8px 0}
+
+.printer-grid{display:grid;grid-template-columns:1fr 210px;gap:4px 16px;align-items:start}
+.preview{margin:8px 0 0;text-align:center}.preview figcaption{margin-top:2px}
+.paper-box{height:170px;display:grid;place-items:center;background:var(--bg);border:1px dashed var(--line);border-radius:10px}
+.paper{background:#fff;color:#111;border:1px solid #6b7280;border-radius:2px;box-shadow:0 1px 4px rgba(0,0,0,.25);display:grid;place-items:center;font-size:12px;transition:width .15s,height .15s;overflow:hidden}
+.lang-line{display:flex;gap:6px;align-items:center}.lang-line select{flex:1}
+.icon-btn{font:inherit;flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--blue);cursor:pointer;line-height:1}
+.icon-btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}.icon-btn[disabled]{opacity:.5;cursor:wait}
+.acts-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+#card-printer label{margin:4px 0}#card-printer .hint{margin:0 0 4px;min-height:1em}
+h3.sub{font-size:14px;margin:4px 0 6px}
+.history{margin-top:10px}.history summary{font-size:14px}.history .jobs{max-height:300px;overflow:auto;margin-top:8px}
+@media (max-width:560px){.printer-grid{grid-template-columns:1fr}}
