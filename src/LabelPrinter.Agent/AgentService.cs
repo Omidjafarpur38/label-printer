@@ -41,6 +41,14 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     private JournalHealth? _journalHealth; // written by Start under _gate, read by the reporter: a stale read only delays a report by one tick
     private volatile UiHealth _ui = UiHealth.NotApplicable;
     private HealthReporter? _health;
+    private readonly SpoolerWatch _watch = new();
+    private IReadOnlyList<string> _queues = [];
+    private DateTimeOffset _queuesAt = DateTimeOffset.MinValue;
+    private Task? _queuesRefresh;
+    private readonly Lock _queuesGate = new();
+    private int _testPrinting;
+    /// <summary>Upper bound for any OS print-queue call made on behalf of the control window.</summary>
+    public static readonly TimeSpan QueueCallTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>Update check/install (docs/auto-update.md). Replaceable before start, for tests.</summary>
     public UpdateService Updates { get; internal set; } = new(host, platform, log, UpdateOptions.Production());
@@ -53,6 +61,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     public bool ErpReachable => _erpReachable;
     public DateTimeOffset? LastCleanAt => _lastCleanAt;
     public JobLedger? Ledger => _ledger;
+    public SpoolerWatch Watch => _watch;
     public bool WorkerAlive => _thread is { IsAlive: true };
     /// <summary>How often the post-update health report is refreshed while an update of this version is open (docs/flow-print/update-rollback.md).</summary>
     public TimeSpan HealthInterval { get; init; } = HealthReporter.DefaultInterval;
@@ -121,6 +130,8 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var settings = AgentSettings.Load(host.DataDir);
             _paused = settings.Paused;
             if (settings.Printer is not { } printer) return Set(WorkerState.NoPrinter, "هنوز چاپگر انتخاب نشده است.");
+            // The ERP contract knows label printers (TSPL/ZPL) only; a page printer is never reported to it under a made-up language.
+            if (printer.Paper is not null) return Set(WorkerState.NoPrinter, "چاپگر A4/A5 فعلاً فقط برای چاپ آزمایشی است؛ کارهای سامانه فقط روی چاپگر لیبل چاپ می‌شوند.");
             if (platform.RequiresExistingQueue && !PrinterResolver.Resolve(printer.Queue, null, platform.Queues()).Ok)
                 return Set(WorkerState.PrinterMissing, $"چاپگر «{printer.Queue}» روی این کامپیوتر پیدا نشد.");
 
@@ -234,7 +245,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
 
             while (!ct.IsCancellationRequested)
             {
-                platform.WatchSpooler(ledger, spooler, printer.Queue, log.Write);
+                _watch.Reconcile(ledger, platform.SpoolerQueue, printer.Queue, log.Write);
                 var stop = runner.RunOnce();
                 _erpReachable = runner.ErpReachable;
                 _lastCleanAt = runner.LastCleanAt;
@@ -321,8 +332,15 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         return new(true, "اتصال از این کامپیوتر قطع شد. برای باطل شدن کامل، دسترسی را در ERP هم لغو کنید. پرونده‌ی ثبت کارها نگه داشته شد.");
     }
 
-    public ActionResult SelectPrinter(string queue, string language, int dpi, double widthMm, double heightMm)
+    public ActionResult SelectPrinter(string queue, string language, int dpi, double widthMm, double heightMm, string? paper = null)
     {
+        paper = string.IsNullOrWhiteSpace(paper) || paper == "label" ? null : paper.ToLowerInvariant();
+        if (paper is not null)
+        {
+            // Page printer: size from the paper name, resolution and quality from the driver. No DPI is asked for.
+            if (PaperSizes.Mm(paper) is not { } mm) return new(false, "اندازه‌ی کاغذ باید A4 یا A5 باشد.");
+            (language, dpi, widthMm, heightMm) = ("tspl", 203, mm.WidthMm, mm.HeightMm); // placeholders, never sent: page mode does not register with the ERP
+        }
         language = (language ?? "").ToLowerInvariant();
         if (language is not ("tspl" or "zpl")) return new(false, "زبان چاپگر باید TSPL یا ZPL باشد.");
         if (dpi is not (203 or 300 or 600)) return new(false, "DPI باید ۲۰۳، ۳۰۰ یا ۶۰۰ باشد.");
@@ -334,11 +352,13 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         {
             var old = s.Printer;
             var id = old is not null && string.Equals(old.Queue, queue, StringComparison.OrdinalIgnoreCase) ? old.LocalPrinterId : Guid.NewGuid();
-            return s with { Printer = new PrinterSelection(id, queue, language, dpi, widthMm, heightMm) };
+            return s with { Printer = new PrinterSelection(id, queue, language, dpi, widthMm, heightMm, Paper: paper) };
         });
-        log.Write($"printer selected: '{queue}' {language} {dpi}dpi");
+        log.Write(paper is null ? $"printer selected: '{queue}' {language} {dpi}dpi" : $"page printer selected: '{queue}' {paper}");
         Start();
-        return new(true, "چاپگر ذخیره شد. زبان و DPI را شما اعلام کرده‌اید؛ برنامه نمی‌تواند درستی آن را بررسی کند.");
+        return new(true, paper is null
+            ? "چاپگر ذخیره شد. زبان و DPI را شما اعلام کرده‌اید؛ با «چاپ آزمایشی» درستی آن را ببینید."
+            : "چاپگر کاغذی ذخیره شد. اندازه‌ی قابل چاپ و کیفیت را درایور چاپگر تعیین می‌کند.");
     }
 
     public ActionResult SetPaused(bool paused)
@@ -349,36 +369,131 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         return new(true, paused ? "ارسال کارهای جدید متوقف شد." : "ارسال از سر گرفته شد.");
     }
 
-    public ActionResult CancelJob(Guid jobId)
-    {
-        var ledger = _ledger;
-        if (ledger is null) return new(false, "برنامه در حال کار نیست.");
-        try
-        {
-            if (ledger.Find(jobId) is null) return new(false, "کار پیدا نشد.");
-            return ledger.Cancel(jobId)
-                ? new(true, "کار لغو شد و چیزی برای چاپ فرستاده نشد.")
-                : new(false, "این کار دیگر قابل لغو نیست (به صف چاپ رفته یا تمام شده).");
-        }
-        catch (ObjectDisposedException) { return new(false, "برنامه در حال توقف است."); }
-    }
-
-    public ActionResult DeleteFromSpooler(Guid jobId)
+    /// <summary>
+    /// One cancel for every stage. Before submission: cancelled, nothing printed. While being handed over: refused (cannot be stopped safely).
+    /// In the Windows queue: needs <paramref name="confirm"/>; the job is re-read (queue + Windows id + document name) and only that job is
+    /// asked to be deleted. That request is not confirmation: the job stays "in the queue" until the spooler shows it complete
+    /// (ConfirmedCompleted) or gone (Unknown). Queue calls are bounded by <see cref="QueueCallTimeout"/>.
+    /// </summary>
+    public ActionResult CancelJob(Guid jobId, bool confirm = false)
     {
         var ledger = _ledger;
         var printer = Settings().Printer;
-        if (ledger is null || printer is null) return new(false, "برنامه در حال کار نیست.");
+        if (ledger is null) return new(false, "برنامه در حال کار نیست.");
         try
         {
             var job = ledger.Find(jobId);
             if (job is null) return new(false, "کار پیدا نشد.");
-            if (job.State != JobState.SubmittedToSpooler || job.SpoolerJobRef is null) return new(false, "فقط کاری که به صف چاپ ویندوز رفته و هنوز تمام نشده قابل حذف از صف است.");
-            if (!platform.DeleteSpoolerJob(printer.Queue, job.SpoolerJobRef)) return new(false, "ویندوز حذف را نپذیرفت (شاید کار پیش‌تر از صف رفته).");
-            ledger.MarkUnknown(jobId, "OPERATOR_DELETED_FROM_SPOOLER");
-            log.Write($"job {jobId}: deleted from the Windows queue by the operator");
-            return new(true, "از صف ویندوز حذف شد. چون معلوم نیست چیزی چاپ شده یا نه، وضعیت «نامعلوم» ثبت شد و دوباره ارسال نمی‌شود.");
+            switch (job.State)
+            {
+                case JobState.Accepted:
+                    return ledger.Cancel(jobId)
+                        ? new(true, "کار لغو شد و چیزی برای چاپ فرستاده نشد.")
+                        : new(false, "همین حالا به چاپگر فرستاده شد و دیگر از این‌جا لغو نمی‌شود.");
+                case JobState.Submitting:
+                    return new(false, "کار همین حالا در حال رفتن به صف ویندوز است. چند ثانیه بعد دوباره امتحان کنید.");
+                case JobState.SubmittedToSpooler when job.SpoolerJobRef is { } spoolRef && printer is not null:
+                    if (!confirm) return new(false, "تأیید لازم است.");
+                    if (_watch.CancelRequested(jobId)) return new(true, "درخواست لغو قبلاً به ویندوز داده شده است؛ منتظر پاسخ ویندوز بمانید.");
+                    if (!Bounded(() => platform.SpoolerQueue.Probe(printer.Queue, spoolRef, jobId), out var probe))
+                        return new(false, "ویندوز به‌موقع پاسخ نداد. چند ثانیه بعد دوباره امتحان کنید.");
+                    if (probe.Kind == SpoolProbeKind.Completed)
+                    {
+                        ledger.ResolveSubmitted(jobId, spoolRef, JobState.ConfirmedCompleted, new Evidence(Evidence.SpoolerReportedComplete, probe.Detail));
+                        return new(false, "ویندوز پیش از لغو، چاپ را تمام کرده بود؛ لغو انجام نشد.");
+                    }
+                    if (probe.Kind == SpoolProbeKind.Gone)
+                    {
+                        ledger.ResolveSubmitted(jobId, spoolRef, JobState.Unknown, null, SpoolerWatch.GoneCode);
+                        return new(false, "این کار دیگر در صف ویندوز نیست. معلوم نیست چاپ شده یا نه؛ «نتیجه نامعلوم» ثبت شد و دوباره چاپ نمی‌شود.");
+                    }
+                    if (probe.Kind == SpoolProbeKind.Unavailable) return new(false, "صف ویندوز الان در دسترس نیست. کمی بعد دوباره امتحان کنید.");
+                    if (!Bounded(() => platform.DeleteSpoolerJob(printer.Queue, spoolRef, jobId), out var deleted) || !deleted)
+                        return new(false, "ویندوز حذف را نپذیرفت (شاید کار همین حالا تمام شده باشد).");
+                    _watch.RequestedCancel(jobId);
+                    log.Write($"job {jobId}: operator asked Windows to delete queue job {spoolRef}");
+                    return new(true, "درخواست لغو به ویندوز داده شد. تا ویندوز حذف را نشان ندهد، لغو قطعی نیست. اگر بخشی چاپ شده باشد، نتیجه «نامعلوم» ثبت می‌شود.");
+                default:
+                    return new(false, "این کار دیگر قابل لغو نیست (تمام شده یا نتیجه‌اش ثبت شده).");
+            }
         }
         catch (ObjectDisposedException) { return new(false, "برنامه در حال توقف است."); }
+    }
+
+    /// <summary>Kept for the existing route: the in-queue branch of <see cref="CancelJob"/>.</summary>
+    public ActionResult DeleteFromSpooler(Guid jobId)
+    {
+        var job = _ledger?.Find(jobId);
+        if (job is not { State: JobState.SubmittedToSpooler, SpoolerJobRef: not null }) return new(false, "فقط کاری که در صف چاپ ویندوز است و هنوز تمام نشده قابل حذف از صف است.");
+        return CancelJob(jobId, confirm: true);
+    }
+
+    /// <summary>
+    /// Prints one calibration label (or A4/A5 page) on the saved printer through the same spooler path as real jobs (RAW document to the same
+    /// queue; GDI driver for page printers). It is not an ERP job and never enters the ledger. Reports what Windows actually answered.
+    /// </summary>
+    public ActionResult TestPrint()
+    {
+        if (Settings().Printer is not { } printer) return new(false, "اول چاپگر را ذخیره کنید.");
+        if (Interlocked.Exchange(ref _testPrinting, 1) == 1) return new(false, "چاپ آزمایشی قبلی هنوز تمام نشده است.");
+        try
+        {
+            var id = Guid.NewGuid();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var task = Task.Run(() => printer.Paper is not null
+                ? platform.PrintTestPage(printer, id, log.Write)
+                : platform.CreateSpooler(printer, Guid.Empty, log.Write, retain: false).Submit(new SpoolRequest(id, Guid.Empty,
+                    printer.Language == "zpl" ? PrinterLanguage.Zpl : PrinterLanguage.Tspl, "test-label", Transport.SpoolerRaw,
+                    TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm))));
+            if (!task.Wait(TimeSpan.FromSeconds(20))) return new(false, "ویندوز در ۲۰ ثانیه پاسخ نداد. صف چاپگر را بررسی کنید و بعد دوباره امتحان کنید.");
+            var r = task.Result;
+            var ms = watch.ElapsedMilliseconds;
+            log.Write($"test print: {r.Outcome} ref {r.SpoolerJobRef} code {r.ErrorCode} in {ms} ms");
+            return r.Outcome switch
+            {
+                SpoolOutcome.Accepted => new(true, $"ویندوز چاپ آزمایشی را در صف گذاشت (شماره‌ی صف {r.SpoolerJobRef}، {ms} میلی‌ثانیه). این یعنی ویندوز کار را گرفته؛ بیرون آمدن برگه را خودتان ببینید."),
+                SpoolOutcome.RejectedNothingWritten => new(false, $"ویندوز چاپ آزمایشی را نپذیرفت و چیزی فرستاده نشد ({r.ErrorCode})."),
+                _ => new(false, $"معلوم نیست چاپ آزمایشی به چاپگر رسید یا نه ({r.ErrorCode}). صف ویندوز را ببینید."),
+            };
+        }
+        catch (AggregateException ex) { log.Write("test print failed: " + ex.InnerException?.GetType().Name); return new(false, "چاپ آزمایشی انجام نشد؛ معلوم نیست چیزی به صف رفته باشد. صف ویندوز را ببینید."); }
+        finally { Volatile.Write(ref _testPrinting, 0); }
+    }
+
+    /// <summary>Guesses the queue's language from its driver name, off the request thread and within a timeout. "unknown" when it cannot tell.</summary>
+    public string DetectLanguage(string queue)
+    {
+        if (string.IsNullOrWhiteSpace(queue)) return "unknown";
+        return Bounded(() => PrinterLanguageGuess.FromDriverName(platform.DriverName(queue)), out var guess) ? guess ?? "unknown" : "unknown";
+    }
+
+    /// <summary>Queue names for the control window, refreshed in the background so a slow or offline print server never blocks a page refresh.</summary>
+    public IReadOnlyList<string> Queues()
+    {
+        lock (_queuesGate)
+        {
+            if (clock.GetUtcNow() - _queuesAt > TimeSpan.FromSeconds(5) && _queuesRefresh is not { IsCompleted: false })
+                _queuesRefresh = Task.Run(() =>
+                {
+                    try { var q = platform.Queues(); lock (_queuesGate) { _queues = q; _queuesAt = clock.GetUtcNow(); } }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { lock (_queuesGate) _queuesAt = clock.GetUtcNow(); }
+                });
+            if (_queuesAt != DateTimeOffset.MinValue) return _queues;
+        }
+        _queuesRefresh?.Wait(TimeSpan.FromSeconds(2)); // first call only: give the list a moment
+        lock (_queuesGate) return _queues;
+    }
+
+    private static bool Bounded<T>(Func<T> call, out T result)
+    {
+        var task = Task.Run(call);
+        try
+        {
+            if (task.Wait(QueueCallTimeout)) { result = task.Result; return true; }
+        }
+        catch (AggregateException) { }
+        result = default!;
+        return false;
     }
 
     public ActionResult ClearQuarantine()

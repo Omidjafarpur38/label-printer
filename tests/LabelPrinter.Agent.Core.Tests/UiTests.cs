@@ -10,17 +10,43 @@ using LabelPrinter.Agent.Core.Tests.Harness;
 
 namespace LabelPrinter.Agent.Core.Tests;
 
-internal sealed class TestPlatform : IPlatform
+internal sealed class TestPlatform : IPlatform, ISpoolerQueue
 {
+    /// <summary>Spooler refs the fake queue reports complete; deleted refs are reported gone; everything else pending.</summary>
+    public HashSet<string> Completed { get; } = [];
+    public volatile bool QueueUnavailable;
+    public string? Driver { get; set; }
+    public Func<string?>? DriverCall { get; set; }
+    public List<(string Queue, string Paper)> TestPages { get; } = [];
+    public ISpoolerQueue SpoolerQueue => this;
+    public SpoolProbe Probe(string queue, string spoolerRef, Guid jobId)
+    {
+        if (QueueUnavailable) return new(SpoolProbeKind.Unavailable);
+        lock (Completed) if (Completed.Contains(spoolerRef)) return new(SpoolProbeKind.Completed, "fake complete");
+        lock (Deleted) return Deleted.Contains(queue + "#" + spoolerRef) ? new(SpoolProbeKind.Gone, "deleted") : new(SpoolProbeKind.Pending, "printing");
+    }
+    public List<string> Released { get; } = [];
+    public void Release(string queue, string spoolerRef, Guid jobId) { lock (Released) Released.Add(queue + "#" + spoolerRef); }
+    public SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log) { TestPages.Add((printer.Queue, printer.Paper!)); return new(SpoolOutcome.Accepted, "77"); }
+    public string? DriverName(string queue) => DriverCall is { } call ? call() : Driver;
     public FakeSpooler Spooler { get; } = new();
     public List<string> Deleted { get; } = [];
     public bool DeleteResult { get; set; } = true;
     public bool Autostart { get; private set; }
     public bool RequiresExistingQueue => true;
     public IReadOnlyList<string> Queues() => ["Test Queue", "Other Queue"];
-    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log) => Spooler;
-    public void WatchSpooler(JobLedger ledger, ISpooler spooler, string queue, Action<string> log) { }
-    public bool DeleteSpoolerJob(string queue, string spoolerRef) { Deleted.Add(queue + "#" + spoolerRef); return DeleteResult; }
+    public List<bool> RetainFlags { get; } = [];
+    public ISpooler CreateSpooler(PrinterSelection printer, Guid erpPrinterId, Action<string> log, bool retain = true) { RetainFlags.Add(retain); return Spooler; }
+    /// <summary>False: Windows accepts the delete request but keeps listing the job (as when it is mid-print).</summary>
+    public bool DeleteMakesGone { get; set; } = true;
+    public List<string> DeleteRequests { get; } = [];
+    public bool DeleteSpoolerJob(string queue, string spoolerRef, Guid jobId)
+    {
+        lock (DeleteRequests) DeleteRequests.Add(queue + "#" + spoolerRef);
+        if (!DeleteResult) return false;
+        if (DeleteMakesGone) lock (Deleted) Deleted.Add(queue + "#" + spoolerRef);
+        return true;
+    }
     public bool AutostartEnabled => Autostart;
     public void SetAutostart(bool enabled) => Autostart = enabled;
     public void OpenWindow(string url, string profileDir) { }

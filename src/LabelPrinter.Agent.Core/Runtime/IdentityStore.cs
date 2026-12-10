@@ -112,8 +112,10 @@ public sealed class IdentityStore(string directory, ISecretProtector protector, 
     }
 }
 
-/// <summary>Operator-declared printer. Language, DPI and media are statements by the operator, not detections.</summary>
-public sealed record PrinterSelection(Guid LocalPrinterId, string Queue, string Language, int Dpi, double WidthMm, double HeightMm, Guid? ErpPrinterId = null);
+/// <summary>Operator-declared printer. Language, DPI and media are statements by the operator, not detections.
+/// <see cref="Paper"/> (a4/a5) marks a page printer driven through its Windows driver; absent in every older settings.json (= label printer).</summary>
+public sealed record PrinterSelection(Guid LocalPrinterId, string Queue, string Language, int Dpi, double WidthMm, double HeightMm, Guid? ErpPrinterId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Paper = null);
 
 public sealed record AgentSettings(
     PrinterSelection? Printer = null,

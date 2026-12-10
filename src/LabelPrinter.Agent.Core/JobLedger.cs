@@ -396,6 +396,22 @@ public sealed class JobLedger : IDisposable
         lock (_gate) { EnsureUsable(); Transition(Require(jobId), JobState.Unknown, errorCode: reasonCode); }
     }
 
+    /// <summary>
+    /// SubmittedToSpooler -> ConfirmedCompleted (with evidence) or Unknown, only if the job is still SubmittedToSpooler under the
+    /// same spooler reference. Returns false, changing nothing, otherwise (already resolved by a concurrent observer or the operator).
+    /// </summary>
+    public bool ResolveSubmitted(Guid jobId, string spoolerJobRef, JobState to, Evidence? evidence, string? reasonCode = null)
+    {
+        if (to is not (JobState.ConfirmedCompleted or JobState.Unknown)) throw new ArgumentOutOfRangeException(nameof(to));
+        lock (_gate)
+        {
+            EnsureUsable();
+            if (!_jobs.TryGetValue(jobId, out var job) || job.State != JobState.SubmittedToSpooler || job.SpoolerRef != spoolerJobRef) return false;
+            Transition(job, to, errorCode: reasonCode, evidence: evidence);
+            return true;
+        }
+    }
+
     public JobSnapshot? Find(Guid jobId)
     {
         lock (_gate) return _jobs.TryGetValue(jobId, out var j) ? Snapshot(j) : null;

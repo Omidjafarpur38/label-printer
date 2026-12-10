@@ -25,10 +25,14 @@ the outbox (`PendingAccepts`, `PendingEvents`) and is independent of the print s
 | Crash after intent, before/after spooler returns | restart ⇒ **Unknown**, not resubmitted | `CrashAfterSubmissionIntentBecomesUnknown`, `CrashDuringSubmissionEndsAsUnknownOnBothSidesAndIsNeverResubmitted` |
 | Crash before intent | restart ⇒ Accepted ⇒ may continue | `AcceptedNeverSubmittedJobResumesAfterRestart` |
 | ERP says `resume` for an Unknown job | refused by the core | `ErpSaysResumeForAnUnknownJobAndTheAgentDoesNotResubmit` |
-| Printer offline / queue deleted after submit | Unknown, not retried | `SubmittedJobCanBeDeletedFromTheQueueAndBecomesUnknownNotRetried` |
+| Printer offline / queue unreadable after submit | stays SubmittedToSpooler with the reason shown; no evidence either way, nothing resent | `PendingOfflineAndUnavailableQueuesChangeNothing`, `DisconnectedPrinterKeepsTheJobInTheQueueAndShowsWhy` |
+| Job (or queue) gone without a printed/complete report, or its Windows id now names another document | Unknown (`SPOOLER_JOB_GONE`), not retried | `JobThatDisappearsWithoutEvidenceBecomesUnknownAndIsNeverRetried` |
+| Spooler reports printed/complete | ConfirmedCompleted, evidence `spooler_reported_complete`; the retained queue entry is then released | `SpoolerCompletionConfirmsWithSpoolerEvidenceAndReleasesTheRetainedJob` |
+| SubmittedToSpooler job from before a restart | watched from the journal, not from process memory (was: stuck "in the Windows queue" forever) | `StaleJobFromBeforeARestartIsStillResolved` |
+| Completion and cancel/deletion race | compare-and-set on (state, spooler ref): exactly one wins, the worker never throws | `ResolutionIsCompareAndSetAndNeverThrowsOnARace`, `CancelRequestIsNotConfirmationAndCompletionThatWinsTheRaceIsRecorded` |
 | Journal restored from backup / ERP ahead of journal | quarantine: nothing submitted until the operator clears it | `ErpAheadOfJournalQuarantinesAndStopsAllSubmissions`, `ClearingQuarantineFailsDoubtfulJobsInsteadOfSubmittingThem` |
 | Reprint | new job, `reprintOf`, server-authorised (admin + confirm + reason + unique key); double click = same key = one job | `ReprintIsAnExplicitIdempotentLinkedNewJob…` (real test ERP), `ExplicitReprintIsANewJobThatReferencesTheOriginal` |
-| Cancel | only before submission intent; later → "too late" | `CancelAfterSubmissionIsTooLate` |
+| Cancel | before submission intent → Cancelled; while submitting → refused; in the Windows queue (operator confirms) → the job is re-read by queue + Windows id + document name and only it is asked to be deleted. The request is **not** confirmation: the job stays SubmittedToSpooler until the spooler shows it complete (ConfirmedCompleted) or gone (Unknown, `CANCEL_REQUESTED_OUTCOME_UNKNOWN`). Already complete → refused, completion recorded | `CancelAfterSubmissionIsTooLate`, `CancelInTheQueueIsOnlyARequestUntilWindowsShowsTheOutcome`, `CancelAfterWindowsFinishedIsRefusedAndRecordsTheCompletion` |
 | Binary rollback | an older program meets a newer journal format → refuses, stops, **does not start with an empty ledger** | `UnsupportedFormatVersionIsRefused` + procedure below |
 
 ## Operator procedure for an ambiguous job (Unknown, or SubmittedToSpooler that never completes)
@@ -42,6 +46,11 @@ the outbox (`PendingAccepts`, `PendingEvents`) and is independent of the print s
    - **Cannot tell** (roll empty/jammed, printer was power-cycled) → leave it Unknown; count labels over a shift if the business needs it; escalate to
      an admin. A wrong "not printed" decision is what creates a physical duplicate.
 4. Record in the ticket: job id, what was seen, who decided, label count.
+
+**How completion is observed (Windows).** Right after `StartDocPrinter`, before any byte, the agent asks the spooler to retain the job
+(`JOB_CONTROL_RETAIN`), so a fast job cannot finish and vanish between two polls. Each worker cycle re-reads every SubmittedToSpooler job of the
+journal (`SpoolerWatch`), matched by queue name + Windows job id + document name `LabelPrinterAgent <job id>` (Windows reuses ids). If the
+retain is refused (logged), completion may be missed and such a job ends Unknown, never "printed". Not verified on a physical printer.
 
 Spooler acceptance, a queue entry that disappears, or `JOB_STATUS_PRINTED` are *spooler-level* evidence; the ERP shows them as
 `physicalConfirmation: spooler`, never as proof that paper came out. Printer-level confirmation (`device_reported_complete`) exists only where a printer
