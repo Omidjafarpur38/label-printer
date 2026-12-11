@@ -9,13 +9,14 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<header>
+<header class="top">
   <picture class="logo">
     <source srcset="/logo-dark.png" media="(prefers-color-scheme: dark)">
-    <img src="/logo-light.png" alt="فلو پرینت" width="44" height="44">
+    <img src="/logo-light.png" alt="فلو پرینت" width="40" height="40">
   </picture>
-  <div class="title"><h1>فلو پرینت <span class="brand">Flow Print</span></h1><span id="version" class="muted"></span></div>
-  <span id="pill" class="pill">…</span>
+  <div class="brandbox"><h1>فلو پرینت <span class="brand">Flow Print</span></h1><span id="version" class="muted small"></span></div>
+  <span id="org" class="org" title="مجموعه‌ای که این کامپیوتر به آن وصل است" hidden><span class="dot"></span><span id="org-name"></span></span>
+  <div class="when" aria-label="تاریخ و ساعت"><span id="today"></span><b id="clock" dir="ltr"></b></div>
 </header>
 <main>
   <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
@@ -26,34 +27,34 @@
   <section id="toast" class="toast" role="status" aria-live="polite" hidden></section>
 
   <nav class="tabs" role="tablist" aria-label="بخش‌های برنامه">
-    <button class="tab" role="tab" id="tab-connect" data-tab="connect" aria-controls="panel-connect"><span class="num">۱</span> اتصال <span class="tick" id="tick-connect" hidden>✓</span></button>
-    <button class="tab" role="tab" id="tab-printer" data-tab="printer" aria-controls="panel-printer"><span class="num">۲</span> چاپگر <span class="tick" id="tick-printer" hidden>✓</span></button>
-    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control"><span class="num">۳</span> گزارش چاپ و کنترل</button>
+    <button class="tab" role="tab" id="tab-connect" data-tab="connect" aria-controls="panel-connect">اتصال <span class="tick" id="tick-connect" hidden>✓</span></button>
+    <button class="tab" role="tab" id="tab-printer" data-tab="printer" aria-controls="panel-printer">چاپگر <span class="tick" id="tick-printer" hidden>✓</span></button>
+    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control">کارها <span class="count" id="tab-count" hidden></span></button>
     <button class="tab" role="tab" id="tab-guide" data-tab="guide" aria-controls="panel-guide">راهنما</button>
   </nav>
 
   <div class="panel" role="tabpanel" id="panel-connect" aria-labelledby="tab-connect">
   <section class="card" id="card-connect">
-    <h2>اتصال به سرور</h2>
+    <h2>اتصال به فلو استودیو</h2>
     <div id="connect-done" hidden>
-      <p class="ok-line"><span class="tick">✓</span> این کامپیوتر به سامانه فلو پوشاک وصل است.</p>
-      <p class="muted">نام این کامپیوتر در سامانه: <b id="agent-name"></b></p>
+      <p class="ok-line"><span class="tick">✓</span> وصل به <b id="connect-org"></b></p>
+      <p class="muted">نام این کامپیوتر: <b id="agent-name"></b> · وضعیت سرور: <span id="erp-line"></span></p>
       <button id="btn-unpair" class="btn secondary">قطع اتصال</button>
     </div>
     <form id="connect-form" autocomplete="off">
-      <label>کد اتصال <input id="in-code" dir="ltr" autocomplete="off" placeholder="7K3M-9QX2" required></label>
-      <p class="hint">کد ۸ حرفی یک‌بار مصرف است و ۱۰ دقیقه اعتبار دارد؛ از سامانه ساخته می‌شود. <button type="button" class="link" data-goto="guide">کد را از کجا بگیرم؟</button></p>
-      <label>نام این کامپیوتر <input id="in-name" placeholder="مثلاً صندوق ۱"></label>
+      <div class="row">
+        <label>کد اتصال <input id="in-code" dir="ltr" autocomplete="off" placeholder="7K3M-9QX2" required></label>
+        <label>نام این کامپیوتر <input id="in-name" placeholder="مثلاً انبار ۱"></label>
+      </div>
+      <p class="hint">کد ۸ حرفی یک‌بار مصرف است و ۱۰ دقیقه اعتبار دارد. <button type="button" class="link" data-goto="guide">کد را از کجا بگیرم؟</button></p>
       <button class="btn" type="submit">اتصال</button>
     </form>
-    <p class="muted small">نصب به‌تنهایی کاری نمی‌کند؛ تا وقتی اتصال انجام نشود چیزی دریافت یا چاپ نمی‌شود. <button type="button" class="link" data-goto="guide">چه داده‌ای فرستاده می‌شود؟</button></p>
   </section>
   </div>
 
   <div class="panel" role="tabpanel" id="panel-printer" aria-labelledby="tab-printer" hidden>
   <section class="card" id="card-printer">
     <h2>چاپگر</h2>
-    <p class="muted">برنامه فقط روی چاپگری که اینجا انتخاب می‌کنید چاپ می‌کند و هرگز از چاپگر پیش‌فرض ویندوز استفاده نمی‌کند.</p>
     <form id="printer-form">
       <div class="printer-grid">
         <div>
@@ -91,54 +92,56 @@
         <button type="button" id="btn-calibrate" class="btn secondary" title="چاپگر چند لیبل خالی جلو می‌برد تا اندازه و فاصله را خودش اندازه بگیرد">کالیبره کاغذ</button>
         <span id="test-result" class="small" aria-live="polite"></span>
       </div>
-      <p class="muted small">«چاپ آزمایشی» باید یک کادر دور لبه‌ی لیبل و نوشته‌ی FLOW PRINT TEST بیرون بدهد. اگر چراغ چاپگر قرمز چشمک زد یا لیبل جابه‌جا شد، «کالیبره کاغذ» را بزنید.</p>
+      <p class="muted small">اندازه‌ی فرم باید با لیبل واقعی داخل چاپگر یکی باشد؛ با هر تغییر اندازه، چاپ آزمایشی اول خودکار کالیبره می‌کند.</p>
     </form>
   </section>
 
   </div>
 
   <div class="panel" role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+  <section class="card held" id="held-card" hidden>
+    <h2 id="held-title">چاپگر آماده نیست</h2>
+    <p id="held-why"></p>
+    <p class="muted small">این کارها به صف ویندوز نرفته‌اند و چیزی چاپ نشده است. تصمیم بگیرید:</p>
+    <div class="acts-row">
+      <button id="btn-held-print" class="btn" type="button">چاپ شود (وقتی چاپگر آماده شد)</button>
+      <button id="btn-held-clear" class="btn danger" type="button">پاک کردن این فهرست</button>
+      <label class="check"><input id="in-held-policy" type="checkbox"> دفعه‌های بعد خودکار چاپ شود</label>
+    </div>
+  </section>
+
   <section class="card" id="card-jobs">
-    <h2>گزارش چاپ <span id="outbox" class="muted"></span></h2>
+    <h2>کارهای چاپ <span id="outbox" class="muted small"></span></h2>
     <div class="stats" id="stats" aria-live="polite">
       <div class="stat"><b id="st-wait">۰</b><span>در انتظار</span></div>
       <div class="stat"><b id="st-queue">۰</b><span>در صف ویندوز</span></div>
       <div class="stat ok"><b id="st-done">۰</b><span>چاپ‌شده</span></div>
       <div class="stat bad"><b id="st-bad">۰</b><span>ناموفق / نامعلوم</span></div>
     </div>
-    <h3 class="sub">کارهای جاری</h3>
     <ul class="jobs" id="jobs" aria-label="کارهای جاری"></ul>
-    <p id="no-jobs" class="muted empty">کار جاری‌ای نیست. وقتی از سامانه چاپ بزنید، اینجا دیده می‌شود.</p>
+    <p id="no-jobs" class="muted empty">کار جاری‌ای نیست.</p>
     <details class="history" id="history-box">
-      <summary>سابقه‌ی کارها (<span id="history-count">۰</span>)</summary>
+      <summary>سابقه (<span id="history-count">۰</span>)</summary>
       <ul class="jobs" id="history" aria-label="سابقه‌ی کارها"></ul>
     </details>
-    <p class="muted small">«در صف ویندوز» یعنی ویندوز کار را گرفته، نه اینکه لیبل بیرون آمده. «چاپ‌شده» یعنی خود ویندوز پایان چاپ را گزارش داده. کار «نتیجه نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود؛ چاپ دوباره فقط از سامانه و به‌صورت کار جدید انجام می‌شود.</p>
+    <p class="muted small">«در صف ویندوز» یعنی ویندوز کار را گرفته؛ «چاپ‌شده» یعنی ویندوز پایان چاپ را گزارش داده. کار «نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود.</p>
   </section>
 
   <section class="card" id="card-control">
-    <h2>کنترل</h2>
-    <div class="row wrap">
-      <button id="btn-pause" class="btn big">توقف ارسال</button>
+    <h2>تنظیمات</h2>
+    <div class="settings">
       <label class="check"><input id="in-autostart" type="checkbox"> اجرا با روشن شدن ویندوز (بدون پنجره)</label>
+      <label class="check"><input id="in-autoupdate" type="checkbox"> به‌روزرسانی خودکار (فقط نسخه‌ی امضاشده، وقتی کاری در حال چاپ نیست)</label>
     </div>
-    <p id="pause-note" class="muted"></p>
+    <div class="update-line"><span id="up-line" class="muted"></span> <button id="btn-up-check" class="btn small secondary" type="button">بررسی نسخه‌ی تازه</button></div>
     <div id="quarantine" class="warn" hidden>
       <b>قرنطینه:</b> سرور اتفاق‌هایی را می‌داند که این کامپیوتر در پرونده‌ی خود ندارد؛ پس چیزی چاپ نمی‌شود. ابتدا لیبل‌های واقعی را بررسی کنید.
       <button id="btn-quarantine" class="btn danger">برداشتن قرنطینه…</button>
     </div>
   </section>
 
-  <section class="card" id="card-update">
-    <h2>به‌روزرسانی</h2>
-    <p id="up-line" class="muted"></p>
-    <button id="btn-up-check" class="btn secondary" type="button">بررسی نسخه‌ی تازه</button>
-    <p class="muted small">برنامه خودش گاهی نسخه‌ی تازه را بررسی می‌کند و فقط خبر می‌دهد. چیزی بدون تأیید شما نصب نمی‌شود. نسخه‌ی تازه فقط وقتی قبول می‌شود که امضای رسمی سازنده را داشته باشد.</p>
-  </section>
-
-
-  <details class="card">
-    <summary>گزارش رویدادها</summary>
+  <details class="card events">
+    <summary>رویدادها <span class="muted small">(تغییر چاپگر، خاموش/روشن شدن، لغو و پاک کردن صف)</span></summary>
     <pre id="log" dir="ltr"></pre>
   </details>
   </div>
@@ -165,7 +168,7 @@
         </ul>
       </li>
       <li>
-        <h3>تب «۱ اتصال»</h3>
+        <h3>تب «اتصال»</h3>
         <ol>
           <li>کد اتصال را بنویسید یا بچسبانید. خط تیره و فاصله مهم نیست.</li>
           <li>یک نام برای این کامپیوتر بنویسید (مثلاً «انبار ۱»).</li>
@@ -174,7 +177,7 @@
         <p class="muted small">اگر خطا آمد: یا کد منقضی یا مصرف‌شده است (کد تازه بگیرید)، یا اینترنت قطع است.</p>
       </li>
       <li>
-        <h3>تب «۲ چاپگر»</h3>
+        <h3>تب «چاپگر»</h3>
         <ol>
           <li><b>چاپگر:</b> چاپگر لیبل را از فهرست انتخاب کنید. زبان و رزولوشن خودکار از درایور خوانده می‌شود. اگر «نامعلوم» ماند، زبان را از دفترچه یا برچسب پشت چاپگر بردارید (TSC و 4BARCODE معمولاً TSPL؛ Zebra معمولاً ZPL).</li>
           <li><b>نوع کاغذ:</b> «لیبل (رول)». A4 و A5 فقط برای چاپگر معمولی و چاپ آزمایشی است.</li>
@@ -185,17 +188,26 @@
         </ol>
       </li>
       <li>
-        <h3>اولین کار از سامانه</h3>
+        <h3>اولین کار از فلو استودیو</h3>
         <ol>
           <li>در فلو استودیو اندازه‌ی طرح را همان اندازه‌ی لیبل واقعی بگذارید و یک کار با یک نسخه بفرستید.</li>
-          <li>در تب «۳ گزارش چاپ و کنترل» ببینید: «در صف ویندوز» یعنی ویندوز کار را گرفته، «چاپ‌شده» یعنی ویندوز پایان چاپ را گزارش داده. لیبل را خودتان هم نگاه کنید.</li>
+          <li>در تب «کارها» ببینید: «در صف ویندوز» یعنی ویندوز کار را گرفته، «چاپ‌شده» یعنی ویندوز پایان چاپ را گزارش داده. لیبل را خودتان هم نگاه کنید.</li>
         </ol>
       </li>
     </ol>
 
+    <h3>کنترل سریع (نوار پایین)</h3>
+    <ul>
+      <li><b>توقف / ادامه:</b> کار تازه گرفته یا چاپ نمی‌شود تا «ادامه» را بزنید (مثلاً هنگام عوض کردن رول).</li>
+      <li><b>در صف:</b> تعداد کارهایی که هنوز چاپ‌شده یا بسته نشده‌اند.</li>
+      <li><b>پاک کردن صف:</b> کارهای منتظر لغو می‌شوند (چیزی چاپ نمی‌شود) و برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.</li>
+    </ul>
     <h3>اگر درست چاپ نشد</h3>
     <table class="trouble">
       <tr><th>نشانه</th><th>علت و راه</th></tr>
+      <tr><td>نوار پایین «چاپگر خاموش است»</td><td>چاپگر را روشن و کابل USB را وصل کنید. کارهای رسیده به ویندوز فرستاده نمی‌شوند و در تب «کارها» با دو دکمه می‌مانند: «چاپ شود» یا «پاک کردن این فهرست».</td></tr>
+      <tr><td>چاپ‌ها روی هم افتاده یا وسط لیبل شروع شده</td><td>اندازه‌ی فرم با لیبل داخل چاپگر یکی نیست. لیبل را با خط‌کش اندازه بگیرید، همان را ذخیره و «کالیبره کاغذ» را بزنید.</td></tr>
+      <tr><td>متن از کادر بیرون زده (لیبل باریک)</td><td>طرح فلو استودیو را برای همان عرض بسازید؛ چاپ آزمایشی خودش قلم کوچک‌تر را برای لیبل باریک انتخاب می‌کند.</td></tr>
       <tr><td>چراغ قرمز چشمک می‌زند، کاغذ نیمه بیرون است</td><td>چاپگر فاصله‌ی بین لیبل‌ها را پیدا نکرده یا اندازه با لیبل نمی‌خواند. اندازه و فاصله را با خط‌کش درست کنید، ذخیره کنید و «کالیبره کاغذ» بزنید. اگر نشد، چاپگر را خاموش کنید و با دکمه‌ی FEED نگه‌داشته روشن کنید (کالیبره‌ی خود چاپگر).</td></tr>
       <tr><td>چاپ هر لیبل کمی بالاتر یا پایین‌تر می‌رود</td><td>ارتفاع یا فاصله با لیبل واقعی فرق دارد (مثلاً ۶۰ به‌جای ۶۵). اندازه‌ی درست را بگذارید و کالیبره کنید.</td></tr>
       <tr><td>خطای «عدم تطابق اندازه» در گزارش</td><td>اندازه روی «ثابت» است و طرح فلو استودیو برای لیبل دیگری است. طرح را با لیبل یکی کنید یا اندازه را روی «خودکار» بگذارید. چیزی چاپ نشده است.</td></tr>
@@ -215,7 +227,7 @@
       <summary><h3>حریم خصوصی و امنیت</h3></summary>
       <p><b>چه چیزی به سرور فرستاده می‌شود:</b> کد اتصال (یک‌بار)، یک شناسه‌ی تصادفی نصب، نام کامپیوتری که خودتان نوشتید، نسخه‌ی برنامه، نام و شماره‌ی ساخت ویندوز؛ هر چند ثانیه نسخه‌ی برنامه برای «زنده‌بودن»؛ مشخصات <b>همان یک چاپگری که انتخاب کرده‌اید</b> (نام، زبان، رزولوشن، اندازه‌ی لیبل)؛ و وضعیت هر کار چاپ (کد خطا، شماره‌ی صف ویندوز). بررسی نسخه‌ی تازه فقط دو فایل کوچک می‌گیرد و جز نسخه‌ی برنامه چیزی نمی‌فرستد (سرور مثل هر درخواست وب، نشانی IP و زمان را می‌بیند).</p>
       <p><b>چه چیزی دریافت می‌شود:</b> کارهای چاپ لیبل و دستورهایی مثل «لغو».</p>
-      <p><b>برنامه این کارها را نمی‌کند:</b> فایل‌ها، مرورگر، ایمیل، کلیپ‌بورد، صفحه، صفحه‌کلید، دوربین، میکروفون یا مکان شما را نمی‌خواند؛ فهرست چاپگرهای دیگر را برای سرور نمی‌فرستد؛ تحلیل‌گر، تبلیغ یا ردیاب ندارد؛ به هیچ سرویس شخص ثالثی وصل نمی‌شود؛ پورتی را برای بیرون از این کامپیوتر باز نمی‌کند؛ تنظیمات ویندوز، Defender یا فایروال را عوض نمی‌کند؛ و کدی را از اینترنت اجرا نمی‌کند، جز نسخه‌ی تازه‌ی خودش که امضای معتبر دارد و شما نصبش را تأیید کرده‌اید.</p>
+      <p><b>برنامه این کارها را نمی‌کند:</b> فایل‌ها، مرورگر، ایمیل، کلیپ‌بورد، صفحه، صفحه‌کلید، دوربین، میکروفون یا مکان شما را نمی‌خواند؛ فهرست چاپگرهای دیگر را برای سرور نمی‌فرستد؛ تحلیل‌گر، تبلیغ یا ردیاب ندارد؛ به هیچ سرویس شخص ثالثی وصل نمی‌شود؛ پورتی را برای بیرون از این کامپیوتر باز نمی‌کند؛ تنظیمات ویندوز، Defender یا فایروال را عوض نمی‌کند؛ و کدی را از اینترنت اجرا نمی‌کند، جز نسخه‌ی تازه‌ی خودش که امضای معتبر دارد (با «به‌روزرسانی خودکار» روشن، وقتی کاری در حال چاپ نیست خودش نصب می‌شود؛ خاموشش کنید تا فقط خبر بدهد).</p>
       <p><b>چه چیزی روی این کامپیوتر می‌ماند:</b> در پوشه‌ی <bdi dir="ltr">%LOCALAPPDATA%\LabelPrinterAgent</bdi> (فقط برای همین کاربر ویندوز): کلید اتصال (با DPAPI رمز شده)، تنظیمات، دفتر کارها و داده‌ی چاپ کارهای اخیر، و گزارش رویدادها. پنجره‌ی کنترل صفحه‌ای محلی است که با Edge نشان داده می‌شود؛ خود Edge شرایط حریم خصوصی مایکروسافت را دارد.</p>
       <p><b>اختیار شما:</b> «قطع اتصال» جفت‌سازی را پاک می‌کند (از مدیر سامانه بخواهید این کامپیوتر را در سرور هم لغو کند). حذف برنامه، پوشه‌ی داده را نگه می‌دارد مگر خودتان پاکش کنید. «اجرا با ویندوز» را هر وقت بخواهید خاموش کنید. نگه‌داری و دسترسی داده در سمت سرور را مدیر همان سامانه تعیین می‌کند.</p>
       <p class="muted small">متن کامل: <bdi dir="ltr">privacy.md</bdi> و <bdi dir="ltr">antivirus-and-requirements.md</bdi> در پوشه‌ی نصب.</p>
@@ -223,11 +235,17 @@
   </section>
   </div>
 
-  <footer>
-    <button id="btn-quit" class="btn secondary">بستن کامل برنامه</button>
-    <span class="muted small">بستن این پنجره برنامه را نمی‌بندد؛ در پس‌زمینه کار می‌کند.</span>
-  </footer>
 </main>
+<footer class="bar" aria-label="وضعیت و کنترل سریع">
+  <span id="pill" class="pill">…</span>
+  <span id="printer-pill" class="pill" hidden></span>
+  <span class="bar-q">در صف: <b id="bar-queue">۰</b></span>
+  <button id="btn-pause" class="btn small secondary" type="button">توقف</button>
+  <button id="btn-clear" class="btn small secondary" type="button" title="کارهای منتظر لغو می‌شوند و برای کارهای صف ویندوز درخواست حذف داده می‌شود">پاک کردن صف</button>
+  <span class="grow"></span>
+  <button id="btn-quit" class="btn small ghost" type="button" title="بستن کامل برنامه">خروج</button>
+  <b id="bar-clock" dir="ltr"></b>
+</footer>
 <script src="/app.js"></script>
 </body>
 </html>

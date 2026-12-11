@@ -31,6 +31,8 @@ internal sealed class TestPlatform : IPlatform, ISpoolerQueue
     public string? DriverName(string queue) => DriverCall is { } call ? call() : Driver;
     public DriverPage? Page { get; set; }
     public DriverPage? DriverPage(string queue) => Page;
+    public volatile PrinterAvailability Avail = PrinterAvailability.Ready;
+    public PrinterAvailability? Availability(string queue) => Avail;
     public FakeSpooler Spooler { get; } = new();
     public List<string> Deleted { get; } = [];
     public bool DeleteResult { get; set; } = true;

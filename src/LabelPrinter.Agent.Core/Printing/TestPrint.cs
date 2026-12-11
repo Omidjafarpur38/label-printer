@@ -27,21 +27,26 @@ public static class TestLabel
         var c = CultureInfo.InvariantCulture;
         int w = Dots(widthMm, dpi), h = Dots(heightMm, dpi), inset = Math.Max(4, dpi / 50), line = Math.Max(2, dpi / 100);
         var size = string.Format(c, "{0:0.#}x{1:0.#} mm {2}dpi", widthMm, heightMm, dpi);
+        // Text must stay inside the frame on narrow labels (a 30 mm label is 240 dots): pick the largest font whose line fits.
+        int room = w - 6 * inset;
+        string Font(int chars) => room >= chars * 16 ? "3" : room >= chars * 12 ? "2" : "1";
+        int zh = Math.Max(10, Math.Min(dpi / 8, (int)(room / (15 * 0.62)))), zs = Math.Max(8, Math.Min(dpi / 10, (int)(room / (size.Length * 0.62))));
         var sb = new StringBuilder();
         if (language == "zpl")
         {
             sb.Append(c, $"^XA^MN{(gapMm <= 0 ? 'N' : 'Y')}^PW{w}^LL{h}^LH0,0^PR2");
             sb.Append(c, $"^FO{inset},{inset}^GB{w - 2 * inset},{h - 2 * inset},{line}^FS");
-            sb.Append(c, $"^FO{inset * 3},{inset * 3}^A0N,{dpi / 8},{dpi / 8}^FDFLOW PRINT TEST^FS");
-            if (h > dpi / 2) sb.Append(c, $"^FO{inset * 3},{inset * 3 + dpi / 6}^A0N,{dpi / 10},{dpi / 10}^FD{size}^FS");
+            sb.Append(c, $"^FO{inset * 3},{inset * 3}^A0N,{zh},{zh}^FDFLOW PRINT TEST^FS");
+            if (h > dpi / 2) sb.Append(c, $"^FO{inset * 3},{inset * 3 + zh + inset}^A0N,{zs},{zs}^FD{size}^FS");
             sb.Append("^PQ1^XZ\n");
         }
         else if (language == "tspl")
         {
             sb.Append(c, $"SIZE {widthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nDIRECTION 1\r\nCLS\r\n");
             sb.Append(c, $"BOX {inset},{inset},{w - inset},{h - inset},{line}\r\n");
-            sb.Append(c, $"TEXT {inset * 3},{inset * 3},\"3\",0,1,1,\"FLOW PRINT TEST\"\r\n");
-            if (h > dpi / 2) sb.Append(c, $"TEXT {inset * 3},{inset * 3 + dpi / 6},\"2\",0,1,1,\"{size}\"\r\n");
+            string big = Font(15), small = Font(size.Length);
+            sb.Append(c, $"TEXT {inset * 3},{inset * 3},\"{big}\",0,1,1,\"FLOW PRINT TEST\"\r\n");
+            if (h > dpi / 2) sb.Append(c, $"TEXT {inset * 3},{inset * 3 + (big == "3" ? 24 : big == "2" ? 20 : 12) + inset},\"{small}\",0,1,1,\"{size}\"\r\n");
             sb.Append("PRINT 1,1\r\n");
         }
         else throw new ArgumentOutOfRangeException(nameof(language), language, "tspl or zpl");

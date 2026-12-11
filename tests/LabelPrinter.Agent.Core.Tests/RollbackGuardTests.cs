@@ -401,7 +401,11 @@ public sealed class UpdateTestHookTests
         Check.True(!UpdateOptions.TestBuild, "this is not a test build");
         Check.True(typeof(UpdateOptions).GetMethod("FromTestEnvironment") is null, "the environment-driven constructor does not exist in this build");
         var production = UpdateOptions.Production();
-        Check.Equal(1, production.Keys.Count, "exactly the one beta production key is anchored");
+        Check.Equal(1, TrustedKeys.FlowAnchors("beta").Count, "exactly the one beta production key is anchored");
+        Check.Equal(UpdateOptions.ChannelFor(AgentHost.Version), production.Channel, "the channel follows the version");
+        Check.Equal(TrustedKeys.FlowAnchors(production.Channel).Count, production.Keys.Count, "the anchors are the channel's own");
+        Check.Equal("beta", UpdateOptions.ChannelFor("0.3.0-beta.1"), "a prerelease reads the beta channel");
+        Check.Equal("stable", UpdateOptions.ChannelFor("1.0.0"), "a release version reads the stable channel");
         Check.Equal(0, TrustedKeys.FlowAnchors("stable").Count, "stable has no anchor: its updater stays disabled");
         Check.True(production.BaseUri.Scheme == Uri.UriSchemeHttps && !production.BaseUri.IsLoopback, "the update source is the fixed HTTPS origin");
     }

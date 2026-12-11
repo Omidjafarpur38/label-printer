@@ -16,7 +16,14 @@ internal sealed class FileLog(string directory, bool echo, string fileName = "ag
 {
     private const long MaxBytes = 1024 * 1024;
     private readonly Lock _gate = new();
-    private readonly ConcurrentQueue<string> _tail = new();
+    // Seeded from the file, so the window's event list still shows what happened before a restart (e.g. the previous printer).
+    private readonly ConcurrentQueue<string> _tail = Seed(Path.Combine(directory, fileName));
+
+    private static ConcurrentQueue<string> Seed(string path)
+    {
+        try { return File.Exists(path) ? new(File.ReadLines(path).TakeLast(200)) : new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
+    }
     private string LogPath => Path.Combine(directory, fileName);
 
     public IReadOnlyList<string> Recent(int count) => [.. _tail.TakeLast(count)];

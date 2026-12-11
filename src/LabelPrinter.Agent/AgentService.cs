@@ -47,6 +47,19 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     private Task? _queuesRefresh;
     private readonly Lock _queuesGate = new();
     private int _testPrinting;
+    private int _avail = -1; // PrinterAvailability, or -1 for unknown; Interlocked so the window reads a whole value
+    private PrinterAvailability? _availability
+    {
+        get => Volatile.Read(ref _avail) is var v && v >= 0 ? (PrinterAvailability)v : null;
+        set => Volatile.Write(ref _avail, value is { } a ? (int)a : -1);
+    }
+    // Jobs that arrived (or were waiting) while the printer could not print. They are not handed to Windows, so nothing piles up in its queue,
+    // until the operator decides: print them, or clear them (cancelled, nothing printed). With PrintHeldWhenOnline they go once the printer is back.
+    private readonly HashSet<Guid> _heldOffline = [];
+    private readonly Lock _heldGate = new();
+    // The label stock the printer last measured (calibration sent from here). A test print on a different size calibrates first, so the
+    // printer does not feed by its old label length (labels printed over each other, seen on INNO when only the size was changed).
+    private MediaSpec? _calibrated;
     /// <summary>Upper bound for any OS print-queue call made on behalf of the control window.</summary>
     public static readonly TimeSpan QueueCallTimeout = TimeSpan.FromSeconds(5);
 
@@ -62,6 +75,9 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     public DateTimeOffset? LastCleanAt => _lastCleanAt;
     public JobLedger? Ledger => _ledger;
     public SpoolerWatch Watch => _watch;
+    /// <summary>The printer's own state as Windows reports it (null: not known yet).</summary>
+    public PrinterAvailability? Availability => _availability;
+    public IReadOnlyCollection<Guid> HeldOffline { get { lock (_heldGate) return [.. _heldOffline]; } }
     public bool WorkerAlive => _thread is { IsAlive: true };
     /// <summary>How often the post-update health report is refreshed while an update of this version is open (docs/flow-print/update-rollback.md).</summary>
     public TimeSpan HealthInterval { get; init; } = HealthReporter.DefaultInterval;
@@ -242,7 +258,11 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
                 submitting = new MediaFollowingSpooler(submitting, platform.CreateSpooler(printer, Guid.Empty, log.Write, retain: false),
                     id => ledger.Find(id)?.Envelope.Output, printer.Media, printer.Language, printer.Dpi, AdoptMedia(printer.LocalPrinterId), log.Write);
             if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
-            var sync = new ErpSync(ledger, http, submitting, clock) { Admit = settings.Refuse, Hold = () => _paused };
+            var sync = new ErpSync(ledger, http, submitting, clock)
+            {
+                Admit = settings.Refuse, Hold = () => _paused,
+                HoldSubmit = id => _availability is { } a && a != PrinterAvailability.Ready || IsHeld(id),
+            };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);
             if (ledger.QuarantineReason is { } reason) log.Write($"QUARANTINED ({reason}): nothing will be submitted until the quarantine is cleared");
             log.Write($"agent {AgentHost.Version} running: agent {identity.AgentId}, printer '{printer.Queue}' {printer.Language} {printer.Dpi}dpi, label {printer.Media.Describe()} ({(printer.FollowsStudio ? "follows Flow Studio" : "fixed")})");
@@ -251,7 +271,9 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             while (!ct.IsCancellationRequested)
             {
                 _watch.Reconcile(ledger, platform.SpoolerQueue, printer.Queue, log.Write);
+                CheckPrinter(ledger, printer.Queue);
                 var stop = runner.RunOnce();
+                if (_availability is { } now && now != PrinterAvailability.Ready) HoldWaiting(ledger);
                 _erpReachable = runner.ErpReachable;
                 _lastCleanAt = runner.LastCleanAt;
                 if (stop is { } why)
@@ -282,6 +304,95 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             ledger.Dispose();
             if (_state is WorkerState.Running or WorkerState.Starting) _state = WorkerState.Stopped;
         }
+    }
+
+    private bool IsHeld(Guid id) { lock (_heldGate) return _heldOffline.Contains(id); }
+
+    private void HoldWaiting(JobLedger ledger)
+    {
+        var added = 0;
+        lock (_heldGate)
+            foreach (var j in ledger.Jobs())
+                if (j.State == JobState.Accepted && _heldOffline.Add(j.Key.JobId)) added++;
+        if (added > 0) log.Write($"printer not ready ({_availability}): {added} job(s) held, not sent to Windows");
+    }
+
+    /// <summary>Reads the printer's state from Windows once per cycle (bounded). Logs every change, so the event list shows when it went off and came back.</summary>
+    private void CheckPrinter(JobLedger ledger, string queue)
+    {
+        if (!Bounded(() => platform.Availability(queue), out var now)) now = null;
+        var before = _availability;
+        if (now is null && before is not null) return; // one unreadable answer changes nothing
+        _availability = now;
+        if (now == before) return;
+        log.Write($"printer '{queue}': {before?.ToString() ?? "unknown"} -> {now?.ToString() ?? "unknown"}");
+        if (now is not PrinterAvailability.Ready) { HoldWaiting(ledger); return; }
+        int held; lock (_heldGate) held = _heldOffline.Count;
+        if (held > 0 && Settings().PrintHeldWhenOnline == true) { lock (_heldGate) _heldOffline.Clear(); log.Write($"printer back: {held} held job(s) released (setting: print when back)"); }
+        else if (held > 0) log.Write($"printer back: {held} held job(s) wait for the operator (print or clear)");
+    }
+
+    /// <summary>Lets the held jobs go to the printer (they are sent once Windows reports it ready).</summary>
+    public ActionResult ReleaseHeld()
+    {
+        int n; lock (_heldGate) { n = _heldOffline.Count; _heldOffline.Clear(); }
+        log.Write($"operator released {n} held job(s)");
+        return new(true, n == 0 ? "کار نگه‌داشته‌ای نیست." : _availability is PrinterAvailability.Ready or null
+            ? $"{n} کار برای چاپ فرستاده می‌شود."
+            : $"{n} کار به‌محض روشن شدن چاپگر چاپ می‌شود.");
+    }
+
+    /// <summary>
+    /// Clears the waiting list: every job not yet given to Windows is cancelled (nothing printed); for jobs already in the Windows queue
+    /// a delete is requested, which is not confirmation (see <see cref="CancelJob"/>). Nothing is ever resubmitted.
+    /// </summary>
+    public ActionResult ClearQueue(bool onlyHeld)
+    {
+        var ledger = _ledger;
+        if (ledger is null) return new(false, "برنامه در حال کار نیست.");
+        int cancelled = 0, asked = 0, left = 0;
+        try
+        {
+            HashSet<Guid> held; lock (_heldGate) held = [.. _heldOffline];
+            foreach (var j in ledger.Jobs())
+            {
+                if (onlyHeld && !held.Contains(j.Key.JobId)) continue;
+                if (j.State == JobState.Accepted) { if (ledger.Cancel(j.Key.JobId)) cancelled++; else left++; }
+                else if (!onlyHeld && j.State == JobState.SubmittedToSpooler && !_watch.CancelRequested(j.Key.JobId))
+                { if (CancelJob(j.Key.JobId, confirm: true).Ok) asked++; else left++; }
+                else if (!onlyHeld && j.State == JobState.Submitting) left++;
+            }
+            lock (_heldGate) _heldOffline.RemoveWhere(id => ledger.Find(id)?.State != JobState.Accepted);
+        }
+        catch (ObjectDisposedException) { return new(false, "برنامه در حال توقف است."); }
+        log.Write($"operator cleared the {(onlyHeld ? "held list" : "queue")}: {cancelled} cancelled before printing, {asked} delete request(s) to Windows, {left} could not be stopped");
+        var parts = new List<string>();
+        if (cancelled > 0) parts.Add($"{cancelled} کار لغو شد و چیزی چاپ نشد");
+        if (asked > 0) parts.Add($"برای {asked} کار در صف ویندوز درخواست حذف داده شد (تا ویندوز تأیید نکند قطعی نیست)");
+        if (left > 0) parts.Add($"{left} کار همین حالا در حال چاپ بود و لغو نشد");
+        return new(true, parts.Count == 0 ? "صف خالی است." : string.Join("؛ ", parts) + ".");
+    }
+
+    public ActionResult SetPrintHeldWhenOnline(bool on)
+    {
+        UpdateSettings(s => s with { PrintHeldWhenOnline = on ? true : null });
+        log.Write("setting: print held jobs when the printer is back = " + on);
+        return new(true, on ? "کارهای نگه‌داشته پس از روشن شدن چاپگر خودکار چاپ می‌شوند." : "کارهای نگه‌داشته منتظر تصمیم شما می‌مانند.");
+    }
+
+    public ActionResult SetAutoUpdate(bool on)
+    {
+        UpdateSettings(s => s with { AutoUpdate = on ? null : false });
+        log.Write("setting: automatic update = " + on);
+        return new(true, on ? "به‌روزرسانی خودکار روشن شد؛ نسخه‌ی امضاشده وقتی کاری در حال چاپ نیست نصب می‌شود." : "به‌روزرسانی خودکار خاموش شد؛ فقط خبر داده می‌شود.");
+    }
+
+    /// <summary>True when a verified update may install by itself: allowed in settings and no job is between the agent and paper.</summary>
+    internal bool CanAutoUpdate()
+    {
+        if (Settings().AutoUpdate == false || Volatile.Read(ref _testPrinting) == 1) return false;
+        try { return _ledger?.Jobs().Any(j => j.State is JobState.Submitting or JobState.SubmittedToSpooler) != true; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     // ---- operator actions ----
@@ -322,7 +433,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         }
 
         var now = clock.GetUtcNow();
-        identities.SavePairing(new AgentIdentity(normalized, result.AgentId, identities.InstallId(), name, result.NegotiatedContract, now, now, result.HeartbeatSec, result.ClaimWaitSec), result.Credential);
+        identities.SavePairing(new AgentIdentity(normalized, result.AgentId, identities.InstallId(), name, result.NegotiatedContract, now, now, result.HeartbeatSec, result.ClaimWaitSec, result.TenantName), result.Credential);
         log.Write($"paired with {normalized} as agent {result.AgentId}");
         Start();
         return new(true, "اتصال برقرار شد.");
@@ -363,6 +474,11 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         if (platform.RequiresExistingQueue && !platform.Queues().Contains(queue, StringComparer.OrdinalIgnoreCase)) return new(false, "چاپگری با این نام پیدا نشد.");
 
         StopWorker();
+        if (Settings().Printer is { } previous && !string.Equals(previous.Queue, queue, StringComparison.OrdinalIgnoreCase))
+            log.Write($"printer changed: previous '{previous.Queue}' " + (previous.Paper is { } pp ? pp : $"{previous.Language} {previous.Dpi}dpi label {previous.Media.Describe()} ({(previous.FollowsStudio ? "follows Flow Studio" : "fixed")})")
+                + (previous.ErpPrinterId is { } pid ? $", ERP printer {pid}" : "") + $", last state {_availability?.ToString() ?? "unknown"}" + $" -> new '{queue}'");
+        lock (_heldGate) _heldOffline.Clear();
+        _availability = null;
         UpdateSettings(s =>
         {
             var old = s.Printer;
@@ -453,6 +569,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     public ActionResult TestPrint()
     {
         if (Settings().Printer is not { } printer) return new(false, "اول چاپگر را ذخیره کنید.");
+        if (NotReady(printer.Queue) is { } why) return new(false, why);
         if (Interlocked.Exchange(ref _testPrinting, 1) == 1) return new(false, "چاپ آزمایشی قبلی هنوز تمام نشده است.");
         try
         {
@@ -460,10 +577,11 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var task = Task.Run(() => printer.Paper is not null
                 ? platform.PrintTestPage(printer, id, log.Write)
-                : SendRaw(printer, id, "test-label", TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm, printer.Media.GapMm)));
+                : SendRaw(printer, id, "test-label", TestBytes(printer)));
             if (!task.Wait(TimeSpan.FromSeconds(20))) return new(false, "ویندوز در ۲۰ ثانیه پاسخ نداد. صف چاپگر را بررسی کنید و بعد دوباره امتحان کنید.");
             var r = task.Result;
             var ms = watch.ElapsedMilliseconds;
+            if (r.Outcome == SpoolOutcome.Accepted && printer.Paper is null) _calibrated = printer.Media;
             log.Write($"test print: {r.Outcome} ref {r.SpoolerJobRef} code {r.ErrorCode} in {ms} ms");
             return r.Outcome switch
             {
@@ -474,6 +592,27 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         }
         catch (AggregateException ex) { log.Write("test print failed: " + ex.InnerException?.GetType().Name); return new(false, "چاپ آزمایشی انجام نشد؛ معلوم نیست چیزی به صف رفته باشد. صف ویندوز را ببینید."); }
         finally { Volatile.Write(ref _testPrinting, 0); }
+    }
+
+    /// <summary>Plain reason the printer cannot print now, or null (ready, or Windows could not tell). Nothing is put in the Windows queue then.</summary>
+    private string? NotReady(string queue) =>
+        Bounded(() => platform.Availability(queue), out var a) && a is { } now && now != PrinterAvailability.Ready ? AvailabilityText(now) + " چیزی به صف ویندوز فرستاده نشد." : null;
+
+    public static string AvailabilityText(PrinterAvailability a) => a switch
+    {
+        PrinterAvailability.Offline => "چاپگر خاموش است یا کابل USB آن جدا است.",
+        PrinterAvailability.PaperOut => "کاغذ چاپگر تمام شده است.",
+        PrinterAvailability.Paused => "صف این چاپگر در ویندوز متوقف (Pause) شده است.",
+        PrinterAvailability.Error => "چاپگر خطا دارد (درب باز، ریبون یا گیر کاغذ).",
+        _ => "چاپگر آماده است.",
+    };
+
+    private byte[] TestBytes(PrinterSelection printer)
+    {
+        var label = TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm, printer.Media.GapMm);
+        if (_calibrated is { } done && MediaRules.Same(done, printer.Media)) return label;
+        log.Write($"test print on a label size not measured yet ({printer.Media.Describe()}): calibrating first");
+        return [.. MediaRules.Setup(printer.Language, printer.Media, printer.Dpi, calibrate: true), .. label];
     }
 
     private SpoolResult SendRaw(PrinterSelection printer, Guid id, string what, byte[] bytes) =>
@@ -488,6 +627,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     {
         if (Settings().Printer is not { } printer) return new(false, "اول چاپگر را ذخیره کنید.");
         if (printer.Paper is not null) return new(false, "کالیبره فقط برای چاپگر لیبل است.");
+        if (NotReady(printer.Queue) is { } why) return new(false, why);
         if (Interlocked.Exchange(ref _testPrinting, 1) == 1) return new(false, "دستور قبلی هنوز تمام نشده است.");
         try
         {
@@ -496,6 +636,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             if (!task.Wait(TimeSpan.FromSeconds(20))) return new(false, "ویندوز در ۲۰ ثانیه پاسخ نداد. صف چاپگر را بررسی کنید.");
             var r = task.Result;
             log.Write($"media set-up {media.Describe()}: {r.Outcome} ref {r.SpoolerJobRef} code {r.ErrorCode}");
+            if (r.Outcome == SpoolOutcome.Accepted) _calibrated = media;
             return r.Outcome == SpoolOutcome.Accepted
                 ? new(true, media.Continuous
                     ? $"چاپگر روی رول پیوسته به عرض {media.WidthMm:0.#} میلی‌متر تنظیم شد (شماره‌ی صف {r.SpoolerJobRef})."

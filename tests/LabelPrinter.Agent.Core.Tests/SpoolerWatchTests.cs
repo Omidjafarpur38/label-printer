@@ -151,6 +151,15 @@ public sealed class TestPrintTests
         Check.Throws<ArgumentOutOfRangeException>(() => TestLabel.Build("escpos", 203, 50, 30), "only label languages");
     }
 
+    [Test] public void TextStaysInsideTheFrameOnANarrowLabel()
+    {
+        // INNO photo: on a 30 mm label the 16-dot font ran past the frame. 30 mm at 203 dpi = 240 dots; 15 characters must fit inside.
+        var narrow = Encoding.ASCII.GetString(TestLabel.Build("tspl", 203, 30, 80, 0));
+        Check.True(narrow.Contains("\"2\",0,1,1,\"FLOW PRINT TEST\""), "12-dot font on 30 mm: " + narrow);
+        var wide = Encoding.ASCII.GetString(TestLabel.Build("tspl", 203, 100, 65));
+        Check.True(wide.Contains("\"3\",0,1,1,\"FLOW PRINT TEST\""), "16-dot font where it fits: " + wide);
+    }
+
     [Test] public void PaperSizesAreIsoPortrait()
     {
         Check.Equal((210.0, 297.0), PaperSizes.Mm("a4")!.Value, "A4");
@@ -446,5 +455,71 @@ public sealed class PanelMediaTests : IDisposable
         Check.Equal(203, r["dpi"]!.GetValue<int>(), "resolution from the driver");
         Check.Equal(65.0, r["pageHeightMm"]!.GetValue<double>(), "label size set in the driver");
         Check.True(r["message"]!.GetValue<string>().Contains("4BARCODE"), "the driver is named: " + r);
+    }
+}
+
+/// <summary>Printer off or unplugged: jobs from Flow Studio are held here (never piled up in the Windows queue) until the operator decides.</summary>
+public sealed class PanelOfflineTests : IDisposable
+{
+    private readonly PanelBench _b = new();
+    public void Dispose() => _b.Dispose();
+
+    [Test] public void JobsArrivingWhileThePrinterIsOffAreHeldUntilTheOperatorReleasesThem()
+    {
+        _b.PairAndSelect();
+        _b.Platform.Avail = PrinterAvailability.Offline;
+        PanelBench.WaitFor(() => _b.State()["printerState"]?.GetValue<string>() == "Offline", "offline seen");
+        var id = _b.Enqueue(41);
+        PanelBench.WaitFor(() => _b.Job(id)?["held"]?.GetValue<bool>() == true, "held");
+        Check.Equal("accepted_by_agent", _b.JobState(id), "accepted, not sent");
+        Check.True(_b.State()["printerStateText"]!.GetValue<string>().Contains("خاموش"), "the reason is named");
+        Check.True(_b.Post("/api/printer/test", new { confirm = true }) is { Status: 400 } t && t.Body["message"]!.GetValue<string>().Contains("خاموش"), "a test print is refused, not queued");
+        _b.Platform.Avail = PrinterAvailability.Ready;
+        PanelBench.WaitFor(() => _b.State()["printerState"]?.GetValue<string>() == "Ready", "back on");
+        Thread.Sleep(1500);
+        Check.Equal("accepted_by_agent", _b.JobState(id), "still waiting for the operator's decision");
+        Check.Equal(0, _b.Platform.Spooler.Submissions.Count, "nothing reached Windows");
+        Check.True(_b.Post("/api/held/release").Status == 200, "released");
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "printed after release");
+        Check.True(_b.State()["log"]!.AsArray().Any(l => l!.GetValue<string>().Contains("Ready -> Offline") || l!.GetValue<string>().Contains("-> Offline")), "the event list shows the printer going off");
+    }
+
+    [Test] public void ClearingTheHeldListCancelsThemAndPrintsNothing()
+    {
+        _b.PairAndSelect();
+        _b.Platform.Avail = PrinterAvailability.Offline;
+        PanelBench.WaitFor(() => _b.State()["printerState"]?.GetValue<string>() == "Offline", "offline seen");
+        var a = _b.Enqueue(42); var c = _b.Enqueue(43);
+        PanelBench.WaitFor(() => _b.Job(a)?["held"]?.GetValue<bool>() == true && _b.Job(c)?["held"]?.GetValue<bool>() == true, "both held");
+        Check.True(_b.Post("/api/queue/clear", new { onlyHeld = true }).Status == 400, "needs confirmation");
+        var r = _b.Post("/api/queue/clear", new { confirm = true, onlyHeld = true });
+        Check.True(r.Status == 200 && r.Body["message"]!.GetValue<string>().Contains("2 کار لغو شد"), "cleared: " + r.Body);
+        Check.Equal("cancelled", _b.JobState(a), "cancelled");
+        Check.Equal("cancelled", _b.JobState(c), "cancelled");
+        Check.Equal(0, _b.Platform.Spooler.Submissions.Count, "nothing printed");
+    }
+
+    [Test] public void WithPrintWhenBackHeldJobsGoAsSoonAsThePrinterIsReady()
+    {
+        _b.PairAndSelect();
+        Check.True(_b.Post("/api/settings/held-policy", new { enabled = true }).Status == 200, "policy saved");
+        Check.True(_b.State()["heldPolicy"]!.GetValue<bool>(), "policy shown");
+        _b.Platform.Avail = PrinterAvailability.PaperOut;
+        PanelBench.WaitFor(() => _b.State()["printerState"]?.GetValue<string>() == "PaperOut", "paper out seen");
+        var id = _b.Enqueue(44);
+        PanelBench.WaitFor(() => _b.Job(id)?["held"]?.GetValue<bool>() == true, "held");
+        _b.Platform.Avail = PrinterAvailability.Ready;
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "sent when ready");
+    }
+
+    [Test] public void AutomaticUpdateIsOnByDefaultAndWaitsForAPrintingJob()
+    {
+        _b.PairAndSelect();
+        Check.True(_b.State()["autoUpdate"]!.GetValue<bool>(), "on by default");
+        Check.True(_b.Service.CanAutoUpdate(), "idle: may install");
+        var id = _b.Enqueue(45);
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "in the Windows queue");
+        Check.True(!_b.Service.CanAutoUpdate(), "a job in the Windows queue blocks the install");
+        Check.True(_b.Post("/api/settings/autoupdate", new { enabled = false }).Status == 200 && !_b.State()["autoUpdate"]!.GetValue<bool>(), "turned off");
     }
 }

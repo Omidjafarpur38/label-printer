@@ -61,6 +61,10 @@ public sealed class ErpSync(JobLedger ledger, IErpClient erp, ISpooler spooler, 
     /// ERP, acknowledgements, cancellation and the authorization-expiry check keep working.</summary>
     public Func<bool>? Hold { get; init; }
 
+    /// <summary>When it returns true, jobs are still claimed and accepted (so the operator sees them) but none is handed to the spooler,
+    /// e.g. while the printer is off. Expiry (AUTHORIZATION_EXPIRED) still applies, so a held job never waits forever.</summary>
+    public Func<Guid, bool>? HoldSubmit { get; init; }
+
     private static readonly string AcceptedWire = JobStateMachine.WireName(JobState.Accepted);
     private static readonly HashSet<string> ServerSubmittedStates = ["submitting", "submitted_to_spooler", "confirmed_completed"];
     private readonly ErpSyncOptions _options = options ?? new ErpSyncOptions();
@@ -325,7 +329,7 @@ public sealed class ErpSync(JobLedger ledger, IErpClient erp, ISpooler spooler, 
                 if (ledger.Abandon(id, "AUTHORIZATION_EXPIRED")) report.Add(SyncReport.Abandoned, id, "AUTHORIZATION_EXPIRED");
                 _hold.Remove(id);
             }
-            else if (job.AcceptAcknowledged && !_hold.Contains(id) && ledger.QuarantineReason is null && Hold?.Invoke() != true)
+            else if (job.AcceptAcknowledged && !_hold.Contains(id) && ledger.QuarantineReason is null && Hold?.Invoke() != true && HoldSubmit?.Invoke(id) != true)
             {
                 var result = ledger.Submit(id, spooler);
                 report.Add(SyncReport.Submitted, id, JobStateMachine.WireName(result.State));

@@ -24,7 +24,9 @@ const ERROR_TEXT = {
   PRINTER_LANGUAGE_MISMATCH: 'طرح برای زبان چاپگر دیگری ساخته شده (TSPL/ZPL)',
   PRINTER_DPI_MISMATCH: 'طرح برای رزولوشن دیگری ساخته شده؛ برای کیفیت درست باید با رزولوشن چاپگر یکی باشد',
   PRINTER_NOT_SELECTED: 'کار برای چاپگر دیگری است',
+  AUTHORIZATION_EXPIRED: 'مهلت چاپ این کار تمام شد (چاپگر مدت زیادی آماده نبود)',
 };
+const PRINTER_STATE = { Ready: ['چاپگر آماده', 'ok'], Offline: ['چاپگر خاموش / جدا', 'bad'], PaperOut: ['کاغذ تمام شده', 'bad'], Paused: ['صف ویندوز متوقف', 'warn'], Error: ['خطای چاپگر', 'bad'] };
 const mm = (v) => Number(v).toLocaleString('fa-IR', { maximumFractionDigits: 1 });
 const ACTIVE = new Set(['accepted_by_agent', 'submitting', 'submitted_to_spooler']);
 const WORKER = {
@@ -37,6 +39,16 @@ let current = null;
 let formsFilled = false;
 let initialTabChosen = false;
 let dismissedUpdate = '';
+let heldSeen = 0;
+
+// Header and bottom-bar clock: local date and time in Persian, every second.
+function tick() {
+  const d = new Date();
+  $('today').textContent = d.toLocaleDateString('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const t = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  $('clock').textContent = t; $('bar-clock').textContent = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+tick(); setInterval(tick, 1000);
 
 function showTab(name) {
   for (const t of document.querySelectorAll('.tab')) {
@@ -82,6 +94,14 @@ function render(s) {
   showBanner(banner, bk);
 
   $('tick-connect').hidden = !s.paired; $('tick-printer').hidden = !s.printer;
+  // Organisation: the name the server gave at pairing (when it sends one), else the server's address.
+  const org = s.paired ? (s.paired.tenant || ('فلو پوشاک' + (s.paired.host ? ' — ' + s.paired.host : ''))) : '';
+  $('org').hidden = !s.paired; $('org-name').textContent = org; $('org').classList.toggle('off', !s.erpReachable);
+  $('connect-org').textContent = org;
+  $('erp-line').textContent = s.erpReachable ? 'در دسترس' : 'قطع (خودکار دوباره تلاش می‌شود)';
+  const ps = s.printer && !s.printer.paper && s.printerState ? PRINTER_STATE[s.printerState] : null;
+  $('printer-pill').hidden = !ps;
+  if (ps) { $('printer-pill').textContent = ps[0]; $('printer-pill').className = 'pill ' + ps[1]; $('printer-pill').title = s.printerStateText || ''; }
   if (!initialTabChosen) { initialTabChosen = true; showTab(!s.paired ? 'connect' : !s.printer ? 'printer' : 'control'); }
   $('connect-done').hidden = !s.paired;
   $('connect-form').hidden = !!s.paired;
@@ -111,12 +131,12 @@ function render(s) {
   $('card-printer').querySelector('h2').lastChild.textContent = ' چاپگر' + (s.printer ? ' — ' + s.printer.queue : ' (انتخاب نشده)');
 
   const pb = $('btn-pause');
-  pb.textContent = s.paused ? 'ادامه ارسال' : 'توقف ارسال';
-  pb.className = 'btn big' + (s.paused ? '' : ' secondary');
-  $('pause-note').textContent = s.paused
-    ? 'ارسال متوقف است: کار جدیدی گرفته یا چاپ نمی‌شود. کارهای گرفته‌شده می‌مانند و با «ادامه» ارسال می‌شوند.'
-    : 'با «توقف» می‌توانید موقتاً جلوی گرفتن و چاپ کار جدید را بگیرید (مثلاً هنگام عوض کردن کاغذ).';
+  pb.textContent = s.paused ? '▶ ادامه' : '⏸ توقف';
+  pb.className = 'btn small' + (s.paused ? '' : ' secondary');
+  pb.title = s.paused ? 'کارهای گرفته‌شده می‌مانند و با «ادامه» ارسال می‌شوند' : 'موقتاً کار تازه گرفته یا چاپ نشود (مثلاً هنگام عوض کردن رول)';
   if (document.activeElement !== $('in-autostart')) $('in-autostart').checked = !!s.autostart;
+  if (document.activeElement !== $('in-autoupdate')) $('in-autoupdate').checked = !!s.autoUpdate;
+  if (document.activeElement !== $('in-held-policy')) $('in-held-policy').checked = !!s.heldPolicy;
   $('quarantine').hidden = !s.quarantine;
   $('outbox').textContent = (s.outbox.accepts + s.outbox.events) ? `(${s.outbox.accepts + s.outbox.events} گزارش در انتظار ارسال به سرور)` : '';
 
@@ -149,12 +169,26 @@ const BAD = new Set(['failed', 'cancelled', 'unknown']);
 const fa = (n) => Number(n).toLocaleString('fa-IR');
 function renderJobs(jobs) {
   const active = jobs.filter((j) => ACTIVE.has(j.state)), done = jobs.filter((j) => !ACTIVE.has(j.state));
+  const held = active.filter((j) => j.held);
+  $('bar-queue').textContent = fa(active.length);
+  $('tab-count').hidden = held.length === 0; $('tab-count').textContent = fa(held.length);
+  $('btn-clear').disabled = active.length === 0;
+  const card = $('held-card');
+  card.hidden = held.length === 0;
+  if (held.length) {
+    const off = current.printerState && current.printerState !== 'Ready';
+    $('held-title').textContent = off ? `چاپگر آماده نیست — ${fa(held.length)} کار نگه داشته شد` : `${fa(held.length)} کار منتظر تصمیم شما`;
+    $('held-why').textContent = off ? (current.printerStateText || '') + ' کار تازه هم به صف ویندوز نمی‌رود تا گیر نکند.' : 'چاپگر دوباره آماده است.';
+    // A job held because the printer is off brings the operator to this list once.
+    if (held.length > heldSeen) showTab('control');
+  }
+  heldSeen = held.length;
   $('no-jobs').hidden = active.length > 0;
   $('history-count').textContent = fa(done.length);
-  $('st-wait').textContent = String(jobs.filter((j) => WAIT.has(j.state)).length);
-  $('st-queue').textContent = String(jobs.filter((j) => j.state === 'submitted_to_spooler').length);
-  $('st-done').textContent = String(jobs.filter((j) => DONE.has(j.state)).length);
-  $('st-bad').textContent = String(jobs.filter((j) => BAD.has(j.state)).length);
+  $('st-wait').textContent = fa(jobs.filter((j) => WAIT.has(j.state)).length);
+  $('st-queue').textContent = fa(jobs.filter((j) => j.state === 'submitted_to_spooler').length);
+  $('st-done').textContent = fa(jobs.filter((j) => DONE.has(j.state)).length);
+  $('st-bad').textContent = fa(jobs.filter((j) => BAD.has(j.state)).length);
   $('jobs').replaceChildren(...active.map(jobItem));
   $('history').replaceChildren(...done.map(jobItem));
 }
@@ -165,6 +199,7 @@ function jobItem(j) {
     const st = document.createElement('span'); st.className = 'state ' + cls; st.textContent = text; head.appendChild(st);
     const badge = (t) => { const b = document.createElement('span'); b.className = 'badge'; b.textContent = t; head.appendChild(b); };
     if (j.reprint) badge('چاپ مجدد');
+    if (j.held) { badge('نگه‌داشته: چاپگر آماده نبود'); head.lastChild.className = 'badge warn'; li.classList.add('held'); }
     if (j.cancelRequested) badge('درخواست لغو فرستاده شد؛ منتظر ویندوز');
     if (j.spoolerStatus && SPOOL_STATUS[j.spoolerStatus]) badge(SPOOL_STATUS[j.spoolerStatus]);
     const when = document.createElement('span'); when.className = 'when'; when.textContent = fmt(j.updatedAt || j.createdAt); head.appendChild(when);
@@ -297,6 +332,17 @@ $('btn-up-install').addEventListener('click', async () => {
   if (r && r.ok) setTimeout(() => { try { window.close(); } catch { /* the new window opens by itself */ } }, 8000);
 });
 $('btn-pause').addEventListener('click', () => act(api('/api/pause', { paused: !(current && current.paused) })));
+$('btn-clear').addEventListener('click', () => {
+  if (confirm('صف پاک شود؟\nکارهای منتظر لغو می‌شوند و چیزی از آن‌ها چاپ نمی‌شود. برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.'))
+    act(api('/api/queue/clear', { confirm: true, onlyHeld: false }));
+});
+$('btn-held-print').addEventListener('click', () => act(api('/api/held/release', {})));
+$('btn-held-clear').addEventListener('click', () => {
+  if (confirm('فهرست کارهای نگه‌داشته پاک شود؟\nاین کارها لغو می‌شوند و چیزی چاپ نمی‌شود. چاپ دوباره فقط از فلو استودیو ممکن است.'))
+    act(api('/api/queue/clear', { confirm: true, onlyHeld: true }));
+});
+$('in-held-policy').addEventListener('change', (e) => act(api('/api/settings/held-policy', { enabled: e.target.checked })));
+$('in-autoupdate').addEventListener('change', (e) => act(api('/api/settings/autoupdate', { enabled: e.target.checked })));
 $('in-autostart').addEventListener('change', (e) => act(api('/api/autostart', { enabled: e.target.checked })));
 $('btn-quarantine').addEventListener('click', () => {
   if (confirm('قرنطینه برداشته شود؟\nکارهای «در انتظار ارسال» بدون چاپ ناموفق ثبت می‌شوند، چون معلوم نیست پیش‌تر چاپ شده‌اند یا نه. چاپ دوباره فقط از سامانه ممکن است.')) act(api('/api/quarantine', { confirm: true }));

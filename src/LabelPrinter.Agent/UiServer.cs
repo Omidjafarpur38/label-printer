@@ -214,6 +214,11 @@ internal sealed class UiServer : IDisposable
                 });
                 return;
             case "pause": result = _service.SetPaused(Bool("paused")); break;
+            // Clears waiting jobs (cancelled, nothing printed) and asks Windows to delete queued ones; "onlyHeld" limits it to the jobs held while the printer was off.
+            case "queue" when parts.Length == 3 && parts[2] == "clear": result = Bool("confirm") ? _service.ClearQueue(Bool("onlyHeld")) : new(false, "تأیید لازم است."); break;
+            case "held" when parts.Length == 3 && parts[2] == "release": result = _service.ReleaseHeld(); break;
+            case "settings" when parts.Length == 3 && parts[2] == "held-policy": result = _service.SetPrintHeldWhenOnline(Bool("enabled")); break;
+            case "settings" when parts.Length == 3 && parts[2] == "autoupdate": result = _service.SetAutoUpdate(Bool("enabled")); break;
             case "autostart": result = _service.SetAutostart(Bool("enabled")); break;
             case "quarantine": result = Bool("confirm") ? _service.ClearQuarantine() : new(false, "تأیید لازم است."); break;
             case "update" when parts.Length == 3 && parts[2] == "check": result = _service.Updates.CheckNow(); break;
@@ -250,6 +255,7 @@ internal sealed class UiServer : IDisposable
         }
         catch (ObjectDisposedException) { /* worker is stopping */ }
 
+        var held = _service.HeldOffline.ToHashSet();
         IReadOnlyList<string> queues;
         try { queues = _service.Queues(); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { queues = []; }
 
@@ -261,7 +267,12 @@ internal sealed class UiServer : IDisposable
             paused = _service.Paused,
             erpReachable = _service.ErpReachable,
             lastCleanAt = _service.LastCleanAt,
-            paired = identity is null ? null : new { agentId = identity.AgentId, keyId = _service.CredentialKeyId(), pairedAt = identity.PairedAt, name = identity.DisplayName },
+            paired = identity is null ? null : new { agentId = identity.AgentId, keyId = _service.CredentialKeyId(), pairedAt = identity.PairedAt, name = identity.DisplayName,
+                tenant = identity.TenantName, host = Uri.TryCreate(identity.Origin, UriKind.Absolute, out var o) ? o.Host : null },
+            printerState = _service.Availability?.ToString(),
+            printerStateText = _service.Availability is { } pa ? AgentService.AvailabilityText(pa) : null,
+            heldPolicy = settings.PrintHeldWhenOnline == true,
+            autoUpdate = settings.AutoUpdate != false,
             printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm, paper = p.Paper,
                 gapMm = p.Media.GapMm, source = p.FollowsStudio ? MediaSource.Studio : MediaSource.Fixed } : null,
             queues,
@@ -286,6 +297,7 @@ internal sealed class UiServer : IDisposable
                 spoolerJobRef = j.SpoolerJobRef,
                 spoolerStatus = _service.Watch.Status(j.Key.JobId),
                 cancelRequested = _service.Watch.CancelRequested(j.Key.JobId),
+                held = j.State == JobState.Accepted && held.Contains(j.Key.JobId),
                 blocked = j.Block is null ? null : new { code = j.Block.Code, count = j.Block.Count },
             }),
             update = new
@@ -296,7 +308,7 @@ internal sealed class UiServer : IDisposable
                 message = Redactor.Apply(_service.Updates.Message),
                 checkedAt = _service.Updates.CheckedAt,
             },
-            log = _service.Log.Recent(40).Select(l => Redactor.Apply(l, identity?.Origin)),
+            log = _service.Log.Recent(120).Select(l => Redactor.Apply(l, identity?.Origin)),
         };
     }
 

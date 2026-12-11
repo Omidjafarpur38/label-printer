@@ -23,7 +23,8 @@ Label print jobs (the printer commands your ERP generated) and instructions such
 - It has no analytics, advertising, tracking or crash-report upload, and talks to no third-party service.
 - It does not scan the network, open any port reachable from outside this PC, or change Windows, Defender or firewall settings.
 - It does not run code it fetched from the internet, except a newer version of itself that (1) carries a valid signature from
-  the key built into the program, (2) matches its signed size and SHA-256, and (3) you approved by pressing the install button.
+  the key built into the program, (2) matches its signed size and SHA-256, and (3) either you approved by pressing the install button, or "Automatic update" is on (the default) and no job was
+  being printed. Turn "Automatic update" off in the Jobs tab to be asked every time.
 
 ## What is stored on this PC
 Folder `%LOCALAPPDATA%\LabelPrinterAgent` (current Windows user only):

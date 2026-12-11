@@ -12,7 +12,7 @@ namespace LabelPrinter.Agent.Core.Erp;
 public sealed record ErpThrottle(TimeSpan? RetryAfter);
 
 [ContractModel(ContractStatus.VerifiedAgainstErpSource, "agent.service.ts pair()")]
-public sealed record PairResult(Guid AgentId, string Credential, string NegotiatedContract, int HeartbeatSec, int ClaimWaitSec);
+public sealed record PairResult(Guid AgentId, string Credential, string NegotiatedContract, int HeartbeatSec, int ClaimWaitSec, string? TenantName = null);
 
 [ContractModel(ContractStatus.VerifiedAgainstErpSource, "agent.service.ts heartbeat()")]
 public sealed record HeartbeatResult(string Negotiated, IReadOnlyList<Guid> CancelJobIds);
@@ -109,7 +109,8 @@ public sealed class HttpErpClient : IErpClient, IDisposable
         var r = SendJson(HttpMethod.Post, "/pair", body, authenticated: false, _options.RequestTimeout);
         var credential = Str(r, "credential");
         if (!AgentCredential.TryParse(credential, out _)) throw new ErpUnavailableException("pair: credential has an unexpected shape");
-        return new PairResult(Id(r, "agentId"), credential, Str(r, "negotiatedContract"), Int(r, "heartbeatSec", 30), Int(r, "claimWaitSec", 20));
+        var tenant = r.TryGetProperty("tenantDisplayName", out var tv) && tv.ValueKind == JsonValueKind.String && tv.GetString()!.Trim() is { Length: > 0 } tn ? tn[..Math.Min(tn.Length, 120)] : null;
+        return new PairResult(Id(r, "agentId"), credential, Str(r, "negotiatedContract"), Int(r, "heartbeatSec", 30), Int(r, "claimWaitSec", 20), tenant);
     }
 
     // ---- authenticated, beyond IErpClient ----
