@@ -60,6 +60,13 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
     // The label stock the printer last measured (calibration sent from here). A test print on a different size calibrates first, so the
     // printer does not feed by its old label length (labels printed over each other, seen on INNO when only the size was changed).
     private MediaSpec? _calibrated;
+    private DateTimeOffset? _readySince; // first "Ready" seen after the printer was not ready; it must hold before jobs go again
+    /// <summary>
+    /// How long "Ready" must hold after the printer was off, paper-out or in error before jobs are sent again. A USB printer being
+    /// unplugged or switched on flips between Offline and Ready for a few seconds (INNO, 2026-12-11); a job sent in such a blip sits in Windows.
+    /// "Not ready" counts at once.
+    /// </summary>
+    internal TimeSpan ReadySettle { get; set; } = TimeSpan.FromSeconds(3);
     /// <summary>Upper bound for any OS print-queue call made on behalf of the control window.</summary>
     public static readonly TimeSpan QueueCallTimeout = TimeSpan.FromSeconds(5);
 
@@ -323,6 +330,13 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         if (!Bounded(() => platform.Availability(queue), out var now)) now = null;
         var before = _availability;
         if (now is null && before is not null) return; // one unreadable answer changes nothing
+        if (now == PrinterAvailability.Ready && before is { } b && b != PrinterAvailability.Ready)
+        {
+            var t = clock.GetUtcNow();
+            if (_readySince is not { } since) { _readySince = t; return; }
+            if (t - since < ReadySettle) return;
+        }
+        _readySince = null;
         _availability = now;
         if (now == before) return;
         log.Write($"printer '{queue}': {before?.ToString() ?? "unknown"} -> {now?.ToString() ?? "unknown"}");
