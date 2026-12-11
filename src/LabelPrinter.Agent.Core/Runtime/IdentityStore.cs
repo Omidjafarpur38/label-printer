@@ -23,7 +23,9 @@ public sealed record AgentIdentity(
     DateTimeOffset PairedAt,
     DateTimeOffset CredentialSetAt,
     int HeartbeatSec,
-    int ClaimWaitSec);
+    int ClaimWaitSec,
+    // Display-only name of the organisation the PC is paired to (ERP CR-3, optional in the pair response).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TenantName = null);
 
 /// <summary>
 /// Pairing state on disk: identity.json (not secret) and the credential, which only ever touches the disk
@@ -129,7 +131,11 @@ public sealed record AgentSettings(
     PrinterSelection? Printer = null,
     bool Paused = false,
     // Absent in every settings.json written before this field existed; absent means all gateway features off.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PrintFeatures? Features = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PrintFeatures? Features = null,
+    // Absent (null) = on: verified, signed updates install by themselves while no job is in progress.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AutoUpdate = null,
+    // Jobs that arrived while the printer was off: null/false = wait for the operator's decision; true = print once the printer is back.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PrintHeldWhenOnline = null)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

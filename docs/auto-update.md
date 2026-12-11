@@ -8,7 +8,10 @@
 - The program checks for a newer version about 45 seconds after it starts and then every ~6 hours.
 - When one exists, a banner appears at the top of the control window: "نسخه‌ی جدید X آماده است" with **Install and
   update** and **Later**. Tab 3 has an "Update" card with the last check and a "Check now" button.
-- **Nothing is downloaded or installed until the user presses the button and confirms.** After confirming, the
+- **Automatic update (default on, setting `AutoUpdate`; off = `false` in settings.json or the checkbox in the Jobs tab):** a verified
+  offer installs by itself once no job is between the agent and paper (no job "submitting" or "in the Windows queue"); while one
+  is, it is retried every 2 minutes without a network call. The same verification, health check and automatic rollback apply.
+- **With automatic update off, nothing is downloaded or installed until the user presses the button and confirms.** After confirming, the
   program downloads the installer, verifies it, starts it with a progress window (`/SILENT`, not hidden), and the installer stops the agent the same
   graceful way every upgrade does (so no submission is cut), replaces the files and opens the window again.
   Settings, pairing, printer choice and the job journal are kept. The autostart choice is kept.

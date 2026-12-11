@@ -13,6 +13,9 @@ namespace LabelPrinter.Agent;
 /// <summary>What the Windows driver says about the printer: its resolution (dots per inch) and the page size it is set to, in mm.</summary>
 internal sealed record DriverPage(int Dpi, double WidthMm, double HeightMm);
 
+/// <summary>What the Windows queue says about the printer itself (not about one job).</summary>
+internal enum PrinterAvailability { Ready, Offline, PaperOut, Paused, Error }
+
 internal interface IPlatform
 {
     /// <summary>False only for the development stand-in, which has no real queues to check.</summary>
@@ -30,6 +33,8 @@ internal interface IPlatform
     string? DriverName(string queue);
     /// <summary>The driver's own resolution and current page (label) size, or null if the driver cannot be asked. Off the request thread.</summary>
     DriverPage? DriverPage(string queue);
+    /// <summary>Whether the queue can print right now (printer on and connected). Null when unknown. May block: call off the request thread.</summary>
+    PrinterAvailability? Availability(string queue);
     bool AutostartEnabled { get; }
     void SetAutostart(bool enabled);
     void OpenWindow(string url, string profileDir);
@@ -61,6 +66,7 @@ internal sealed class WindowsPlatform : IPlatform
 
     public string? DriverName(string queue) => Winspool.DriverName(queue);
     public DriverPage? DriverPage(string queue) => PagePrinter.DriverPage(queue);
+    public PrinterAvailability? Availability(string queue) => Winspool.Availability(queue);
 
     private sealed class WindowsSpoolerQueue : ISpoolerQueue
     {
@@ -169,6 +175,7 @@ internal sealed class DevPlatform : IPlatform
     public SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log) => new(SpoolOutcome.RejectedNothingWritten, ErrorCode: "NO_PAGE_PRINTER_OFF_WINDOWS");
     public string? DriverName(string queue) => null;
     public DriverPage? DriverPage(string queue) => null;
+    public PrinterAvailability? Availability(string queue) => PrinterAvailability.Ready;
 
     /// <summary>The discarding dev spooler keeps nothing, so its jobs are never listed: they stay "in the queue" (no evidence either way).</summary>
     private sealed class NoQueue : ISpoolerQueue

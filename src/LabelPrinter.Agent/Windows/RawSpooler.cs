@@ -98,6 +98,38 @@ internal static class Winspool
         return new(SpoolProbeKind.Pending, detail);
     }
 
+    public const int PRINTER_STATUS_PAUSED = 0x1, PRINTER_STATUS_ERROR = 0x2, PRINTER_STATUS_PAPER_OUT = 0x10, PRINTER_STATUS_OFFLINE = 0x80,
+        PRINTER_STATUS_NOT_AVAILABLE = 0x1000, PRINTER_STATUS_USER_INTERVENTION = 0x100000, PRINTER_STATUS_DOOR_OPEN = 0x400000, PRINTER_STATUS_SERVER_OFFLINE = 0x2000000,
+        PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x400;
+
+    /// <summary>
+    /// Whether the queue can print now, from PRINTER_INFO_2 Status and Attributes. A USB printer that is off or unplugged shows "Use printer offline"
+    /// (WORK_OFFLINE) or OFFLINE / NOT_AVAILABLE. Null when the queue cannot be read.
+    /// </summary>
+    public static PrinterAvailability? Availability(string queue)
+    {
+        if (!OpenPrinter(queue, out var handle, IntPtr.Zero)) return null;
+        try
+        {
+            GetPrinter(handle, 2, IntPtr.Zero, 0, out var needed);
+            if (needed == 0) return null;
+            var buffer = Marshal.AllocHGlobal(needed);
+            try
+            {
+                if (!GetPrinter(handle, 2, buffer, needed, out _)) return null;
+                int fixedPart = 13 * IntPtr.Size, attributes = Marshal.ReadInt32(buffer, fixedPart), status = Marshal.ReadInt32(buffer, fixedPart + 5 * 4);
+                if ((attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0 || (status & (PRINTER_STATUS_OFFLINE | PRINTER_STATUS_NOT_AVAILABLE | PRINTER_STATUS_SERVER_OFFLINE)) != 0)
+                    return PrinterAvailability.Offline;
+                if ((status & PRINTER_STATUS_PAPER_OUT) != 0) return PrinterAvailability.PaperOut;
+                if ((status & PRINTER_STATUS_PAUSED) != 0) return PrinterAvailability.Paused;
+                if ((status & (PRINTER_STATUS_ERROR | PRINTER_STATUS_USER_INTERVENTION | PRINTER_STATUS_DOOR_OPEN)) != 0) return PrinterAvailability.Error;
+                return PrinterAvailability.Ready;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { ClosePrinter(handle); }
+    }
+
     /// <summary>Driver name of a queue (PRINTER_INFO_2.pDriverName), or null.</summary>
     public static string? DriverName(string queue)
     {

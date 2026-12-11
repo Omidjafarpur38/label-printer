@@ -10,12 +10,19 @@ internal sealed record UpdateOptions(Uri BaseUri, IReadOnlyList<byte[]> Keys, st
 {
     /// <summary>Experimental prereleases ship on the contract's "beta" channel; a stable build must set "stable" and its own key.</summary>
     public const string DefaultChannel = "beta";
+
+    /// <summary>
+    /// A prerelease version (with "-", e.g. 0.3.0-beta.1) reads the beta channel; a release version (1.0.0) reads stable, which stays off
+    /// until the owner's stable public key is in <see cref="TrustedKeys.FlowStableSpkiBase64"/> (docs/flow-print/leaving-beta.md).
+    /// </summary>
+    public static string ChannelFor(string version) => version.Contains('-') ? DefaultChannel : "stable";
     public static UpdateOptions Production()
     {
 #if LP_UPDATE_TEST
         if (FromTestEnvironment(Environment.GetEnvironmentVariable) is { } test) return test;
 #endif
-        return new(new Uri(Redactor.DefaultOrigin), TrustedKeys.FlowAnchors(DefaultChannel), AgentHost.Version, TimeSpan.FromSeconds(45), TimeSpan.FromHours(6));
+        var channel = ChannelFor(AgentHost.Version);
+        return new(new Uri(Redactor.DefaultOrigin), TrustedKeys.FlowAnchors(channel), AgentHost.Version, TimeSpan.FromSeconds(45), TimeSpan.FromHours(6), channel);
     }
 
 #if LP_UPDATE_TEST
@@ -62,6 +69,14 @@ internal sealed class UpdateService : IDisposable
     private readonly HttpClient _http;
     private readonly Lock _gate = new();
     private Timer? _timer;
+    private Timer? _autoTimer;
+    private int _autoInstalling;
+
+    /// <summary>
+    /// When set and it returns true, an offer that was verified (Ed25519 manifest, then size and SHA-256 of the installer) installs by itself.
+    /// The agent passes "automatic updates on and no job between agent and paper". A failed health check after the update still rolls back.
+    /// </summary>
+    public Func<bool>? AutoInstallWhen { get; set; }
     private UpdateStatus _status;
     private UpdateOffer? _offer;
     private string _message = "";
@@ -103,7 +118,9 @@ internal sealed class UpdateService : IDisposable
             if (_status == UpdateStatus.Disabled || _timer is not null) return;
             CleanOldFiles();
             var jitter = TimeSpan.FromSeconds(Random.Shared.NextDouble() * _options.CheckInterval.TotalSeconds * 0.1);
-            _timer = new Timer(_ => { try { CheckNow(); } catch (Exception ex) { _log.Write("update check crashed: " + ex.GetType().Name); } }, null, _options.FirstCheckDelay, _options.CheckInterval + jitter);
+            _timer = new Timer(_ => { try { CheckNow(); TryAutoInstall(); } catch (Exception ex) { _log.Write("update check crashed: " + ex.GetType().Name); } }, null, _options.FirstCheckDelay, _options.CheckInterval + jitter);
+            // A verified offer that had to wait (a job was printing) is retried often; this timer makes no network call by itself.
+            _autoTimer = new Timer(_ => { try { TryAutoInstall(); } catch (Exception ex) { _log.Write("automatic update crashed: " + ex.GetType().Name); } }, null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(2));
         }
     }
 
@@ -171,7 +188,16 @@ internal sealed class UpdateService : IDisposable
         }
     }
 
-    /// <summary>Called only from the user's confirmation. Downloads, verifies and starts the installer.</summary>
+    /// <summary>Installs a verified offer by itself when <see cref="AutoInstallWhen"/> allows it now. Returns whether an install was started.</summary>
+    public bool TryAutoInstall()
+    {
+        if (Status != UpdateStatus.Available || AutoInstallWhen?.Invoke() != true) return false;
+        if (Interlocked.Exchange(ref _autoInstalling, 1) == 1) return false;
+        try { _log.Write("automatic update: installing " + Offer?.Version); return Install().Ok; }
+        finally { Volatile.Write(ref _autoInstalling, 0); }
+    }
+
+    /// <summary>Called from the user's confirmation, or by <see cref="TryAutoInstall"/>. Downloads, verifies and starts the installer.</summary>
     public ActionResult Install()
     {
         UpdateOffer offer;
@@ -292,6 +318,7 @@ internal sealed class UpdateService : IDisposable
     public void Dispose()
     {
         _timer?.Dispose();
+        _autoTimer?.Dispose();
         _http.Dispose();
     }
 }

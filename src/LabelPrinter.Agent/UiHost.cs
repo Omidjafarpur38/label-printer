@@ -28,7 +28,8 @@ internal static class UiHost
 
         using var service = new AgentService(host, platform, log, TimeProvider.System);
         service.Start(); // not paired / no printer is a normal first-run state, shown in the window
-        service.Updates.Start(); // looks for a newer signed version; installs only when the user presses the button
+        service.Updates.AutoInstallWhen = service.CanAutoUpdate; // signed updates install by themselves when allowed and idle
+        service.Updates.Start(); // looks for a newer signed version every few hours
         using var stop = host.CreateStopEvent();
         using var ui = new UiServer(service);
         try { ui.Start(); service.ReportUi(true); }
