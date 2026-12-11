@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LabelPrinter.Agent.Core.Jobs;
+using LabelPrinter.Agent.Core.Printing;
 
 namespace LabelPrinter.Agent;
 
@@ -195,13 +196,22 @@ internal sealed class UiServer : IDisposable
             case "printer" when parts.Length == 2:
                 var dpi = Num("dpi");
                 var paper = Str("paper");
-                result = double.IsNaN(dpi) && paper is "" or "label" ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), double.IsNaN(dpi) ? 0 : (int)dpi, Num("widthMm"), Num("heightMm"), paper);
+                result = double.IsNaN(dpi) && paper is "" or "label" ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), double.IsNaN(dpi) ? 0 : (int)dpi, Num("widthMm"), Num("heightMm"), paper, Num("gapMm"), Str("source"));
                 break;
             // A fixed calibration print on the saved printer; not an ERP job, never journaled, never a resubmission.
             case "printer" when parts.Length == 3 && parts[2] == "test": result = Bool("confirm") ? _service.TestPrint() : new(false, "تأیید لازم است."); break;
+            case "printer" when parts.Length == 3 && parts[2] == "calibrate": result = Bool("confirm") ? _service.Calibrate() : new(false, "تأیید لازم است."); break;
             case "printer" when parts.Length == 3 && parts[2] == "detect":
-                var language = _service.DetectLanguage(Str("queue"));
-                SendJson(ctx, 200, new { ok = true, language, message = language == "unknown" ? "زبان چاپگر معلوم نشد؛ خودتان انتخاب کنید." : $"به نظر می‌رسد زبان چاپگر {language.ToUpperInvariant()} است (از روی نام درایور). در صورت تردید با چاپ آزمایشی بررسی کنید." });
+                var found = _service.Detect(Str("queue"));
+                var driver = found.Driver is null ? "" : $" (درایور «{found.Driver}»)";
+                SendJson(ctx, 200, new
+                {
+                    ok = true, language = found.Language, driver = found.Driver,
+                    dpi = found.Page?.Dpi, pageWidthMm = found.Page?.WidthMm, pageHeightMm = found.Page?.HeightMm,
+                    message = found.Language == "unknown"
+                        ? $"زبان از روی درایور معلوم نشد{driver}. از دفترچه یا برچسب پشت چاپگر نگاه کنید و خودتان انتخاب کنید؛ بعد با «چاپ آزمایشی» بررسی کنید."
+                        : $"زبان چاپگر به احتمال زیاد {found.Language.ToUpperInvariant()} است{driver}. با «چاپ آزمایشی» مطمئن شوید.",
+                });
                 return;
             case "pause": result = _service.SetPaused(Bool("paused")); break;
             case "autostart": result = _service.SetAutostart(Bool("enabled")); break;
@@ -252,7 +262,8 @@ internal sealed class UiServer : IDisposable
             erpReachable = _service.ErpReachable,
             lastCleanAt = _service.LastCleanAt,
             paired = identity is null ? null : new { agentId = identity.AgentId, keyId = _service.CredentialKeyId(), pairedAt = identity.PairedAt, name = identity.DisplayName },
-            printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm, paper = p.Paper } : null,
+            printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm, paper = p.Paper,
+                gapMm = p.Media.GapMm, source = p.FollowsStudio ? MediaSource.Studio : MediaSource.Fixed } : null,
             queues,
             autostart = _service.Platform.AutostartEnabled,
             quarantine,
@@ -266,6 +277,8 @@ internal sealed class UiServer : IDisposable
                 state = JobStateMachine.WireName(j.State),
                 kind = j.Envelope.Kind,
                 copies = j.Envelope.Copies,
+                // The label the job was designed for in Flow Studio (null fields: not sent by the ERP).
+                media = new { widthMm = j.Envelope.Output.MediaWidthMm, heightMm = j.Envelope.Output.MediaHeightMm, gapMm = j.Envelope.Output.GapMm },
                 reprint = j.Envelope.ReprintOf is not null,
                 createdAt = j.Envelope.CreatedAt,
                 updatedAt = j.UpdatedAt,

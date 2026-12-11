@@ -5,6 +5,7 @@ using LabelPrinter.Agent.Core.Contracts;
 using LabelPrinter.Agent.Core.Erp;
 using LabelPrinter.Agent.Core.Jobs;
 using LabelPrinter.Agent.Core.Journal;
+using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Runtime;
 using LabelPrinter.Agent.Core.Updates;
 using LabelPrinter.Agent.Windows;
@@ -24,7 +25,7 @@ internal static class Program
           version                         show the version
           status                          pairing, printer, journal and autostart state
           printers                        list Windows print queues visible to this user
-          select-printer --queue NAME --language tspl|zpl --dpi N --width-mm W --height-mm H
+          select-printer --queue NAME --language tspl|zpl --dpi N --width-mm W --height-mm H [--gap-mm G (0 = continuous)] [--media studio|fixed]
                                           choose the one printer this agent may use (never the default implicitly)
           pair --origin https://HOST [--name NAME] [--code-file PATH]
                                           pair with an ERP; the pairing code is asked for, never passed as an argument
@@ -200,7 +201,11 @@ internal static class Program
         if (dpi is not (203 or 300 or 600)) throw new ArgumentException("--dpi must be 203, 300 or 600 (the values the ERP accepts)");
         var width = double.Parse(Required(args, "--width-mm"), CultureInfo.InvariantCulture);
         var height = double.Parse(Required(args, "--height-mm"), CultureInfo.InvariantCulture);
-        if (width is < 10 or > 200 || height is < 5 or > 300) throw new ArgumentException("media size out of range (10–200 × 5–300 mm)");
+        if (width is < 10 or > 200 || height is < 5 or > 1000) throw new ArgumentException("media size out of range (10–200 × 5–1000 mm)");
+        var gap = double.Parse(Option(args, "--gap-mm") ?? "2", CultureInfo.InvariantCulture); // 0 = continuous roll
+        if (gap is < 0 or > 30) throw new ArgumentException("--gap-mm must be 0 (continuous) to 30");
+        var source = Option(args, "--media") ?? MediaSource.Studio;
+        if (source is not (MediaSource.Studio or MediaSource.Fixed)) throw new ArgumentException("--media must be studio (follow each Flow Studio design) or fixed");
         if (OperatingSystem.IsWindows() && !AgentHost.CreatePlatform().Queues().Contains(queue, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException($"no print queue named '{queue}'. Use 'printers' to list them.");
         if (host.IsRunning()) return Fail(6, "stop the agent before changing the printer");
@@ -209,7 +214,7 @@ internal static class Program
         var old = AgentSettings.Load(host.DataDir).Printer;
         // A new local id for a different queue; the ERP then sees it as a different printer.
         var id = old is not null && string.Equals(old.Queue, queue, StringComparison.OrdinalIgnoreCase) ? old.LocalPrinterId : Guid.NewGuid();
-        new AgentSettings(new PrinterSelection(id, queue, language, dpi, width, height)).Save(host.DataDir);
+        new AgentSettings(new PrinterSelection(id, queue, language, dpi, width, height, GapMm: gap, MediaSource: source)).Save(host.DataDir);
         Console.WriteLine($"selected '{queue}' as {language} {dpi}dpi {width.ToString(CultureInfo.InvariantCulture)}x{height.ToString(CultureInfo.InvariantCulture)}mm.");
         Console.WriteLine("These values are your declaration; the agent cannot verify that the printer understands this language.");
         return 0;

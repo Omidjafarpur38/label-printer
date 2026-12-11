@@ -247,7 +247,9 @@ public static class RasterEncoders
 /// only the converted copy reaches the spooler. Anything that fails before the spooler is called is "rejected, nothing written".
 /// JPEG, PDF and HTML are not supported by this adapter.
 /// </summary>
-public sealed class RasterAdapter(ISpooler raw, int dpi, double widthMm, double heightMm, RenderOptions options, Func<Guid, int>? copiesOf = null) : IRichAdapter
+/// <paramref name="mediaOf"/>, when given, supplies each job's own label size and gap (its Flow Studio design) in place of the saved size.
+public sealed class RasterAdapter(ISpooler raw, int dpi, double widthMm, double heightMm, RenderOptions options, Func<Guid, int>? copiesOf = null,
+    Func<Guid, MediaSpec?>? mediaOf = null) : IRichAdapter
 {
     public bool Supports(PayloadKind kind) => kind == PayloadKind.Png;
 
@@ -256,9 +258,12 @@ public sealed class RasterAdapter(ISpooler raw, int dpi, double widthMm, double 
         byte[] converted;
         try
         {
-            var bmp = LabelRaster.Render(PngDecoder.Decode(request.Payload.Span), options, widthMm, heightMm, dpi);
+            var media = mediaOf?.Invoke(request.JobId);
+            double w = media?.WidthMm ?? widthMm, h = media?.HeightMm ?? heightMm;
+            var o = media is null ? options : options with { GapMm = Math.Max(0, media.GapMm) };
+            var bmp = LabelRaster.Render(PngDecoder.Decode(request.Payload.Span), o, w, h, dpi);
             var copies = Math.Clamp(copiesOf?.Invoke(request.JobId) ?? 1, 1, ContractInfo.MaxCopies); // SpoolRequest deliberately has no copy count
-            converted = request.Language == PrinterLanguage.Zpl ? RasterEncoders.Zpl(bmp, copies, options) : RasterEncoders.Tspl(bmp, copies, widthMm, heightMm, options);
+            converted = request.Language == PrinterLanguage.Zpl ? RasterEncoders.Zpl(bmp, copies, o) : RasterEncoders.Tspl(bmp, copies, w, h, o);
         }
         catch (RenderException ex) { return new SpoolResult(SpoolOutcome.RejectedNothingWritten, ErrorCode: ex.Code); }
         return raw.Submit(request with { Payload = converted });

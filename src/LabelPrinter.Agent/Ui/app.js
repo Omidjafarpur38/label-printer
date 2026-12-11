@@ -14,6 +14,18 @@ const SPOOL_STATUS = {
   printing: 'در حال چاپ', spooling: 'در حال آماده‌سازی', queued: 'در نوبت', deleting: 'در حال حذف از صف', unavailable: 'صف ویندوز الان جواب نمی‌دهد',
 };
 const PAPER_MM = { a4: [210, 297], a5: [148, 210] };
+// Reasons a job was not printed, in plain words. Every one of them means nothing reached the printer.
+const ERROR_TEXT = {
+  MEDIA_WIDTH_MISMATCH: 'عرض طرح فلو استودیو با عرض لیبل ثابت این چاپگر نمی‌خواند',
+  MEDIA_HEIGHT_MISMATCH: 'ارتفاع طرح فلو استودیو با ارتفاع لیبل ثابت این چاپگر نمی‌خواند',
+  MEDIA_GAP_MISMATCH: 'فاصله‌ی بین لیبل‌ها در طرح با رول این چاپگر نمی‌خواند',
+  MEDIA_MODE_MISMATCH: 'طرح برای رول پیوسته است ولی رول این چاپگر فاصله‌دار است (یا برعکس)',
+  MEDIA_SETUP_FAILED: 'ویندوز دستور تنظیم اندازه‌ی کاغذ را نپذیرفت؛ کار فرستاده نشد',
+  PRINTER_LANGUAGE_MISMATCH: 'طرح برای زبان چاپگر دیگری ساخته شده (TSPL/ZPL)',
+  PRINTER_DPI_MISMATCH: 'طرح برای رزولوشن دیگری ساخته شده؛ برای کیفیت درست باید با رزولوشن چاپگر یکی باشد',
+  PRINTER_NOT_SELECTED: 'کار برای چاپگر دیگری است',
+};
+const mm = (v) => Number(v).toLocaleString('fa-IR', { maximumFractionDigits: 1 });
 const ACTIVE = new Set(['accepted_by_agent', 'submitting', 'submitted_to_spooler']);
 const WORKER = {
   Running: ['در حال کار', 'ok'], Starting: ['در حال اتصال…', 'warn'], Stopped: ['متوقف', 'warn'],
@@ -81,14 +93,21 @@ function render(s) {
     sel.replaceChildren(...s.queues.map((q) => { const o = document.createElement('option'); o.value = q; o.textContent = q; return o; }));
     if (s.queues.includes(old)) sel.value = old;
   }
+  if (!s.printer && !detect.ran && sel.value) { detect.ran = true; detect(); } // first setup: ask the driver right away
   if (s.printer && !formsFilled) {
     $('in-paper').value = s.printer.paper || 'label';
     if (!s.printer.paper) {
       $('in-language').value = s.printer.language; $('in-dpi').value = String(s.printer.dpi);
       $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm;
+      $('in-source').value = s.printer.source || 'studio';
+      $('in-media').value = s.printer.gapMm > 0 ? 'gap' : 'continuous';
+      if (s.printer.gapMm > 0) $('in-gap').value = s.printer.gapMm;
     }
     formsFilled = true; updatePreview();
   }
+  // Following Flow Studio, the saved size changes with the jobs: show it while the operator is not editing the form.
+  if (s.printer && !s.printer.paper && s.printer.source !== 'fixed' && formsFilled && !$('printer-form').contains(document.activeElement)
+      && formMatchesSaved(true)) { $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm; if (s.printer.gapMm > 0) $('in-gap').value = s.printer.gapMm; updatePreview(); }
   $('card-printer').querySelector('h2').lastChild.textContent = ' چاپگر' + (s.printer ? ' — ' + s.printer.queue : ' (انتخاب نشده)');
 
   const pb = $('btn-pause');
@@ -162,7 +181,10 @@ function jobItem(j) {
     if (j.kind) add('نوع', j.kind, true);
     add('زمان ثبت', fmt(j.createdAt), false);
     add('تعداد نسخه', fa(j.copies));
+    if (j.media && j.media.widthMm && j.media.heightMm)
+      add('اندازه‌ی طرح', `${mm(j.media.widthMm)}×${mm(j.media.heightMm)} mm` + (j.media.gapMm === 0 ? '، رول پیوسته' : j.media.gapMm ? `، فاصله ${mm(j.media.gapMm)}` : ''));
     if (j.spoolerJobRef) add('شماره در صف ویندوز', String(j.spoolerJobRef), true);
+    if (j.error && ERROR_TEXT[j.error]) add('علت', ERROR_TEXT[j.error] + ' — چیزی چاپ نشد');
     if (j.error) add('کد خطا', j.error, true);
     if (j.blocked) add('گزارش به سرور گیر کرده', fa(j.blocked.count) + ' بار', false);
     li.appendChild(meta);
@@ -181,40 +203,57 @@ function cancelQueued(j) {
 }
 
 function updatePreview() {
-  const paper = $('in-paper').value, page = paper !== 'label';
+  const paper = $('in-paper').value, page = paper !== 'label', continuous = $('in-media').value === 'continuous';
   $('label-fields').hidden = page; $('page-note').hidden = !page;
-  for (const id of ['in-width', 'in-height']) $(id).required = !page;
+  for (const id of ['in-width', 'in-height', 'in-gap']) $(id).required = !page && !(id === 'in-gap' && continuous);
+  $('gap-field').style.visibility = continuous ? 'hidden' : '';
+  $('paper').classList.toggle('continuous', !page && continuous);
+  $('media-note').textContent = page ? '' : $('in-source').value === 'fixed'
+    ? 'فقط همین اندازه چاپ می‌شود؛ طرح دیگر خطای «عدم تطابق» می‌گیرد و چیزی چاپ نمی‌شود.'
+    : 'اندازه از طرح هر کار گرفته می‌شود و با تغییر آن چاپگر خودکار کالیبره می‌شود. عددها اندازه‌ی فعلی‌اند.';
   const [w, h] = page ? PAPER_MM[paper] : [Number($('in-width').value), Number($('in-height').value)];
   const box = $('paper'), ok = w > 0 && h > 0;
   box.style.visibility = ok ? '' : 'hidden'; if (!ok) return;
   const k = Math.min(180 / w, 150 / h); // fits the 210×170 preview box, keeping the real ratio
   box.style.width = Math.max(6, Math.round(w * k)) + 'px'; box.style.height = Math.max(6, Math.round(h * k)) + 'px';
-  $('paper-size').textContent = `${w} × ${h} mm` + (page ? ' ' + paper.toUpperCase() : '');
+  $('paper-size').textContent = `${w} × ${h} mm` + (page ? ' ' + paper.toUpperCase() : continuous ? ' پیوسته' : ` + ${$('in-gap').value}`);
 }
-for (const id of ['in-width', 'in-height']) $(id).addEventListener('input', updatePreview);
-$('in-paper').addEventListener('change', updatePreview);
+for (const id of ['in-width', 'in-height', 'in-gap']) $(id).addEventListener('input', updatePreview);
+for (const id of ['in-paper', 'in-media', 'in-source']) $(id).addEventListener('change', updatePreview);
 updatePreview();
 
-$('btn-detect').addEventListener('click', async () => {
+async function detect() {
   const b = $('btn-detect'), note = $('detect-note');
-  b.disabled = true; note.textContent = 'در حال پرسیدن از ویندوز…';
+  if (!$('in-queue').value || $('in-paper').value !== 'label') return;
+  b.disabled = true; note.textContent = 'در حال پرسیدن از درایور ویندوز…';
   try {
     const r = await api('/api/printer/detect', { queue: $('in-queue').value });
-    const lang = r.data && r.data.language;
+    const d = r.data || {}, lang = d.language;
     if (lang === 'tspl' || lang === 'zpl') $('in-language').value = lang;
-    note.textContent = lang === 'tspl' || lang === 'zpl' ? r.message : 'نامعلوم — زبان را خودتان از دفترچه‌ی چاپگر انتخاب کنید.';
-  } catch (e) { note.textContent = 'نامعلوم — زبان را خودتان انتخاب کنید.'; }
+    if ([203, 300, 600].includes(d.dpi)) $('in-dpi').value = String(d.dpi);
+    let text = r.message || 'زبان معلوم نشد؛ خودتان انتخاب کنید.';
+    if ([203, 300, 600].includes(d.dpi)) text += ` رزولوشن درایور: ${fa(d.dpi)}.`;
+    const w = Number($('in-width').value), h = Number($('in-height').value);
+    if (d.pageWidthMm && d.pageHeightMm && (Math.abs(d.pageWidthMm - w) > 0.5 || Math.abs(d.pageHeightMm - h) > 0.5))
+      text += ` توجه: اندازه‌ی کاغذ در تنظیمات درایور ${mm(d.pageWidthMm)}×${mm(d.pageHeightMm)} است؛ برای کارهای این برنامه اندازه‌ی همین فرم و طرح فلو استودیو به کار می‌رود.`;
+    note.textContent = text;
+  } catch (e) { note.textContent = 'زبان معلوم نشد؛ خودتان انتخاب کنید.'; }
   finally { b.disabled = false; }
-});
+}
+$('btn-detect').addEventListener('click', detect);
+$('in-queue').addEventListener('change', detect);
 function printerFormBody() {
   const paper = $('in-paper').value;
   return paper !== 'label' ? { queue: $('in-queue').value, paper }
-    : { queue: $('in-queue').value, paper, language: $('in-language').value, dpi: Number($('in-dpi').value), widthMm: Number($('in-width').value), heightMm: Number($('in-height').value) };
+    : { queue: $('in-queue').value, paper, language: $('in-language').value, dpi: Number($('in-dpi').value), widthMm: Number($('in-width').value), heightMm: Number($('in-height').value),
+        gapMm: $('in-media').value === 'continuous' ? 0 : Number($('in-gap').value), source: $('in-source').value };
 }
-function formMatchesSaved() {
+/** @param {boolean} ignoreSize true: everything but the size (which follows Flow Studio) matches the saved printer. */
+function formMatchesSaved(ignoreSize) {
   const p = current && current.printer, f = printerFormBody();
   if (!p || p.queue !== f.queue || (p.paper || 'label') !== f.paper) return false;
-  return f.paper !== 'label' || (p.language === f.language && p.dpi === f.dpi && p.widthMm === f.widthMm && p.heightMm === f.heightMm);
+  return f.paper !== 'label' || (p.language === f.language && p.dpi === f.dpi && (p.source || 'studio') === f.source && (p.gapMm > 0) === (f.gapMm > 0)
+    && (ignoreSize || (p.widthMm === f.widthMm && p.heightMm === f.heightMm && p.gapMm === f.gapMm)));
 }
 $('btn-test').addEventListener('click', async () => {
   if (!formMatchesSaved()) { toast('اول تغییرها را با «ذخیره چاپگر» ذخیره کنید؛ چاپ آزمایشی روی تنظیم ذخیره‌شده انجام می‌شود.', false); return; }
@@ -222,6 +261,17 @@ $('btn-test').addEventListener('click', async () => {
   const b = $('btn-test'), out = $('test-result');
   b.disabled = true; out.textContent = 'در حال فرستادن به ویندوز…'; out.className = 'small';
   const r = await act(api('/api/printer/test', { confirm: true }));
+  b.disabled = false;
+  out.textContent = r ? r.message : ''; out.className = 'small ' + (r && r.ok ? 'st-ok' : 'st-bad');
+});
+
+$('btn-calibrate').addEventListener('click', async () => {
+  if (!formMatchesSaved()) { toast('اول تغییرها را با «ذخیره چاپگر» ذخیره کنید.', false); return; }
+  if (current.printer.paper) { toast('کالیبره فقط برای چاپگر لیبل است.', false); return; }
+  if (!confirm('چاپگر «' + current.printer.queue + '» کالیبره شود؟\nچاپگر چند لیبل خالی جلو می‌برد تا اندازه و فاصله را خودش اندازه بگیرد.')) return;
+  const b = $('btn-calibrate'), out = $('test-result');
+  b.disabled = true; out.textContent = 'در حال فرستادن به ویندوز…'; out.className = 'small';
+  const r = await act(api('/api/printer/calibrate', { confirm: true }));
   b.disabled = false;
   out.textContent = r ? r.message : ''; out.className = 'small ' + (r && r.ok ? 'st-ok' : 'st-bad');
 });

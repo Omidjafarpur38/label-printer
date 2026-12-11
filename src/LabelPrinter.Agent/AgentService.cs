@@ -220,10 +220,12 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             // rasterised to the printer language and JPEG/PDF/HTML are refused with nothing written; with adapter Qz and Features.Qz set, rich formats go to QZ Tray.
             var render = features.Render ?? new RenderOptions();
             Func<Guid, int> copiesOf = id => ledger.Find(id)?.Envelope.Copies ?? 1;
+            // The label each job was designed for in Flow Studio (size and gap); a fixed stock admits only jobs that already match it.
+            Func<Guid, MediaSpec?> mediaOf = id => ledger.Find(id) is { } j ? MediaRules.ForJob(j.Envelope.Output, printer.Media) : null;
             IRichAdapter? rich = null;
             if (features.RichFormats)
             {
-                if (features.RichAdapter == AdapterKind.Spooler) rich = new RasterAdapter(spooler, printer.Dpi, printer.WidthMm, printer.HeightMm, render, copiesOf);
+                if (features.RichAdapter == AdapterKind.Spooler) rich = new RasterAdapter(spooler, printer.Dpi, printer.WidthMm, printer.HeightMm, render, copiesOf, mediaOf);
                 else if (features.Qz is { } qz)
                 {
                     try
@@ -236,11 +238,14 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
                 }
             }
             ISpooler submitting = features.RichFormats ? new RoutingSpooler(spooler, features, rich) : spooler;
+            if (printer.FollowsStudio)
+                submitting = new MediaFollowingSpooler(submitting, platform.CreateSpooler(printer, Guid.Empty, log.Write, retain: false),
+                    id => ledger.Find(id)?.Envelope.Output, printer.Media, printer.Language, printer.Dpi, AdoptMedia(printer.LocalPrinterId), log.Write);
             if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
             var sync = new ErpSync(ledger, http, submitting, clock) { Admit = settings.Refuse, Hold = () => _paused };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);
             if (ledger.QuarantineReason is { } reason) log.Write($"QUARANTINED ({reason}): nothing will be submitted until the quarantine is cleared");
-            log.Write($"agent {AgentHost.Version} running: agent {identity.AgentId}, printer '{printer.Queue}' {printer.Language} {printer.Dpi}dpi");
+            log.Write($"agent {AgentHost.Version} running: agent {identity.AgentId}, printer '{printer.Queue}' {printer.Language} {printer.Dpi}dpi, label {printer.Media.Describe()} ({(printer.FollowsStudio ? "follows Flow Studio" : "fixed")})");
             Set(WorkerState.Running, "در حال کار");
 
             while (!ct.IsCancellationRequested)
@@ -332,8 +337,17 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         return new(true, "اتصال از این کامپیوتر قطع شد. برای باطل شدن کامل، دسترسی را در ERP هم لغو کنید. پرونده‌ی ثبت کارها نگه داشته شد.");
     }
 
-    public ActionResult SelectPrinter(string queue, string language, int dpi, double widthMm, double heightMm, string? paper = null)
+    /// <summary>Saves the new label stock after a job designed for it was set up on the printer, so the window and the next start show it.</summary>
+    private Action<MediaSpec> AdoptMedia(Guid localPrinterId) => m => UpdateSettings(s =>
+        s.Printer is { } p && p.LocalPrinterId == localPrinterId ? s with { Printer = p with { WidthMm = m.WidthMm, HeightMm = m.HeightMm, GapMm = m.GapMm } } : s);
+
+    /// <param name="gapMm">Gap between labels, 0 for a continuous roll; NaN keeps 2 mm.</param>
+    /// <param name="source">"studio": size and gap follow each Flow Studio job; "fixed": the size given here, other jobs refused.</param>
+    public ActionResult SelectPrinter(string queue, string language, int dpi, double widthMm, double heightMm, string? paper = null,
+        double gapMm = double.NaN, string? source = null)
     {
+        if (double.IsNaN(gapMm)) gapMm = MediaRules.DefaultGapMm;
+        source = source == MediaSource.Fixed ? MediaSource.Fixed : MediaSource.Studio;
         paper = string.IsNullOrWhiteSpace(paper) || paper == "label" ? null : paper.ToLowerInvariant();
         if (paper is not null)
         {
@@ -344,7 +358,8 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         language = (language ?? "").ToLowerInvariant();
         if (language is not ("tspl" or "zpl")) return new(false, "زبان چاپگر باید TSPL یا ZPL باشد.");
         if (dpi is not (203 or 300 or 600)) return new(false, "DPI باید ۲۰۳، ۳۰۰ یا ۶۰۰ باشد.");
-        if (widthMm is < 10 or > 200 || heightMm is < 5 or > 300 || double.IsNaN(widthMm) || double.IsNaN(heightMm)) return new(false, "اندازه‌ی لیبل خارج از محدوده است (عرض ۱۰ تا ۲۰۰، ارتفاع ۵ تا ۳۰۰ میلی‌متر).");
+        if (widthMm is < 10 or > 200 || heightMm is < 5 or > 1000 || double.IsNaN(widthMm) || double.IsNaN(heightMm)) return new(false, "اندازه‌ی لیبل خارج از محدوده است (عرض ۱۰ تا ۲۰۰، ارتفاع ۵ تا ۱۰۰۰ میلی‌متر).");
+        if (gapMm is < 0 or > 30) return new(false, "فاصله‌ی بین لیبل‌ها باید بین ۰ (رول پیوسته) و ۳۰ میلی‌متر باشد.");
         if (platform.RequiresExistingQueue && !platform.Queues().Contains(queue, StringComparer.OrdinalIgnoreCase)) return new(false, "چاپگری با این نام پیدا نشد.");
 
         StopWorker();
@@ -352,12 +367,15 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         {
             var old = s.Printer;
             var id = old is not null && string.Equals(old.Queue, queue, StringComparison.OrdinalIgnoreCase) ? old.LocalPrinterId : Guid.NewGuid();
-            return s with { Printer = new PrinterSelection(id, queue, language, dpi, widthMm, heightMm, Paper: paper) };
+            return s with { Printer = new PrinterSelection(id, queue, language, dpi, widthMm, heightMm, Paper: paper,
+                GapMm: paper is null ? gapMm : null, MediaSource: paper is null ? source : null) };
         });
-        log.Write(paper is null ? $"printer selected: '{queue}' {language} {dpi}dpi" : $"page printer selected: '{queue}' {paper}");
+        log.Write(paper is null ? $"printer selected: '{queue}' {language} {dpi}dpi, label {new MediaSpec(widthMm, heightMm, gapMm).Describe()} ({source})" : $"page printer selected: '{queue}' {paper}");
         Start();
         return new(true, paper is null
-            ? "چاپگر ذخیره شد. زبان و DPI را شما اعلام کرده‌اید؛ با «چاپ آزمایشی» درستی آن را ببینید."
+            ? (source == MediaSource.Studio
+                ? "چاپگر ذخیره شد. اندازه و فاصله‌ی لیبل از هر طرح فلو استودیو گرفته می‌شود و با عوض شدن آن، چاپگر خودکار کالیبره می‌شود. با «چاپ آزمایشی» درستی را ببینید."
+                : "چاپگر ذخیره شد. کارهایی که برای لیبل دیگری طراحی شده‌اند چاپ نمی‌شوند و خطای «عدم تطابق اندازه» می‌گیرند. با «چاپ آزمایشی» درستی را ببینید.")
             : "چاپگر کاغذی ذخیره شد. اندازه‌ی قابل چاپ و کیفیت را درایور چاپگر تعیین می‌کند.");
     }
 
@@ -442,9 +460,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var task = Task.Run(() => printer.Paper is not null
                 ? platform.PrintTestPage(printer, id, log.Write)
-                : platform.CreateSpooler(printer, Guid.Empty, log.Write, retain: false).Submit(new SpoolRequest(id, Guid.Empty,
-                    printer.Language == "zpl" ? PrinterLanguage.Zpl : PrinterLanguage.Tspl, "test-label", Transport.SpoolerRaw,
-                    TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm))));
+                : SendRaw(printer, id, "test-label", TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm, printer.Media.GapMm)));
             if (!task.Wait(TimeSpan.FromSeconds(20))) return new(false, "ویندوز در ۲۰ ثانیه پاسخ نداد. صف چاپگر را بررسی کنید و بعد دوباره امتحان کنید.");
             var r = task.Result;
             var ms = watch.ElapsedMilliseconds;
@@ -460,12 +476,48 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         finally { Volatile.Write(ref _testPrinting, 0); }
     }
 
-    /// <summary>Guesses the queue's language from its driver name, off the request thread and within a timeout. "unknown" when it cannot tell.</summary>
-    public string DetectLanguage(string queue)
+    private SpoolResult SendRaw(PrinterSelection printer, Guid id, string what, byte[] bytes) =>
+        platform.CreateSpooler(printer, Guid.Empty, log.Write, retain: false).Submit(new SpoolRequest(id, Guid.Empty,
+            printer.Language == "zpl" ? PrinterLanguage.Zpl : PrinterLanguage.Tspl, what, Transport.SpoolerRaw, bytes));
+
+    /// <summary>
+    /// Sends the saved label size, gap (or continuous mode) and the printer's own sensor calibration. The printer feeds a few labels to measure
+    /// them; nothing is printed on them. Not an ERP job; never journaled.
+    /// </summary>
+    public ActionResult Calibrate()
     {
-        if (string.IsNullOrWhiteSpace(queue)) return "unknown";
-        return Bounded(() => PrinterLanguageGuess.FromDriverName(platform.DriverName(queue)), out var guess) ? guess ?? "unknown" : "unknown";
+        if (Settings().Printer is not { } printer) return new(false, "اول چاپگر را ذخیره کنید.");
+        if (printer.Paper is not null) return new(false, "کالیبره فقط برای چاپگر لیبل است.");
+        if (Interlocked.Exchange(ref _testPrinting, 1) == 1) return new(false, "دستور قبلی هنوز تمام نشده است.");
+        try
+        {
+            var media = printer.Media;
+            var task = Task.Run(() => SendRaw(printer, Guid.NewGuid(), "media-setup", MediaRules.Setup(printer.Language, media, printer.Dpi, calibrate: true)));
+            if (!task.Wait(TimeSpan.FromSeconds(20))) return new(false, "ویندوز در ۲۰ ثانیه پاسخ نداد. صف چاپگر را بررسی کنید.");
+            var r = task.Result;
+            log.Write($"media set-up {media.Describe()}: {r.Outcome} ref {r.SpoolerJobRef} code {r.ErrorCode}");
+            return r.Outcome == SpoolOutcome.Accepted
+                ? new(true, media.Continuous
+                    ? $"چاپگر روی رول پیوسته به عرض {media.WidthMm:0.#} میلی‌متر تنظیم شد (شماره‌ی صف {r.SpoolerJobRef})."
+                    : $"دستور کالیبره در صف ویندوز گذاشته شد (شماره‌ی صف {r.SpoolerJobRef}). چاپگر چند لیبل خالی جلو می‌برد تا اندازه و فاصله را خودش اندازه بگیرد؛ بعد چراغ باید ثابت سبز شود.")
+                : new(false, $"ویندوز دستور کالیبره را نپذیرفت ({r.ErrorCode}).");
+        }
+        catch (AggregateException ex) { log.Write("media set-up failed: " + ex.InnerException?.GetType().Name); return new(false, "کالیبره انجام نشد. صف ویندوز را ببینید."); }
+        finally { Volatile.Write(ref _testPrinting, 0); }
     }
+
+    /// <summary>What the queue's driver tells about the printer, read off the request thread within a timeout.</summary>
+    public sealed record Detection(string Language, string? Driver, DriverPage? Page);
+
+    /// <summary>Guesses the language from the driver name and reads the driver's resolution and label size. "unknown" when it cannot tell.</summary>
+    public Detection Detect(string queue)
+    {
+        if (string.IsNullOrWhiteSpace(queue)) return new("unknown", null, null);
+        if (!Bounded(() => (platform.DriverName(queue), platform.DriverPage(queue)), out var r)) return new("unknown", null, null);
+        return new(PrinterLanguageGuess.FromDriverName(r.Item1) ?? "unknown", r.Item1, r.Item2);
+    }
+
+    public string DetectLanguage(string queue) => Detect(queue).Language;
 
     /// <summary>Queue names for the control window, refreshed in the background so a slow or offline print server never blocks a page refresh.</summary>
     public IReadOnlyList<string> Queues()

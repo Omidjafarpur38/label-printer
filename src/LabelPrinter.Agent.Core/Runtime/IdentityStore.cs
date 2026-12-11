@@ -114,8 +114,16 @@ public sealed class IdentityStore(string directory, ISecretProtector protector, 
 
 /// <summary>Operator-declared printer. Language, DPI and media are statements by the operator, not detections.
 /// <see cref="Paper"/> (a4/a5) marks a page printer driven through its Windows driver; absent in every older settings.json (= label printer).</summary>
+/// <param name="GapMm">Gap between labels; 0 = continuous roll. Absent (older settings) = 2 mm.</param>
+/// <param name="MediaSource">"studio" (absent too): size and gap follow each job's Flow Studio design; "fixed": the stock stated here, other jobs refused.</param>
 public sealed record PrinterSelection(Guid LocalPrinterId, string Queue, string Language, int Dpi, double WidthMm, double HeightMm, Guid? ErpPrinterId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Paper = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Paper = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? GapMm = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MediaSource = null)
+{
+    [JsonIgnore] public MediaSpec Media => new(WidthMm, HeightMm, GapMm ?? MediaRules.DefaultGapMm);
+    [JsonIgnore] public bool FollowsStudio => MediaSource != Printing.MediaSource.Fixed;
+}
 
 public sealed record AgentSettings(
     PrinterSelection? Printer = null,
@@ -146,6 +154,8 @@ public sealed record AgentSettings(
         if (job.PrinterId != erpId) return "PRINTER_NOT_SELECTED";
         if (job.Output.Language != p.Language) return "PRINTER_LANGUAGE_MISMATCH";
         if (job.Output.Dpi != p.Dpi) return "PRINTER_DPI_MISMATCH";
+        // Fixed stock: a design for another label is refused before download, never printed shifted or cut.
+        if (!p.FollowsStudio && MediaRules.Mismatch(MediaRules.ForJob(job.Output, p.Media), p.Media) is { } media) return media;
         return null;
     }
 }
