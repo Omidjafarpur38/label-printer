@@ -523,3 +523,29 @@ public sealed class PanelOfflineTests : IDisposable
         Check.True(_b.Post("/api/settings/autoupdate", new { enabled = false }).Status == 200 && !_b.State()["autoUpdate"]!.GetValue<bool>(), "turned off");
     }
 }
+
+public sealed class PanelReadySettleTests : IDisposable
+{
+    private readonly PanelBench _b = new();
+    public void Dispose() => _b.Dispose();
+
+    [Test] public void ABriefReadyWhileThePrinterFlapsSendsNothing()
+    {
+        _b.Service.ReadySettle = TimeSpan.FromSeconds(2);
+        _b.PairAndSelect();
+        _b.Platform.Avail = PrinterAvailability.Offline;
+        PanelBench.WaitFor(() => _b.State()["printerState"]?.GetValue<string>() == "Offline", "offline seen");
+        Check.True(_b.Post("/api/settings/held-policy", new { enabled = true }).Status == 200, "print when back");
+        var id = _b.Enqueue(46);
+        PanelBench.WaitFor(() => _b.Job(id)?["held"]?.GetValue<bool>() == true, "held");
+        // Unplugging/plugging USB: Ready for a moment, then Offline again (INNO report 3).
+        _b.Platform.Avail = PrinterAvailability.Ready;
+        Thread.Sleep(700);
+        _b.Platform.Avail = PrinterAvailability.Offline;
+        Thread.Sleep(1500);
+        Check.Equal("Offline", _b.State()["printerState"]!.GetValue<string>(), "a blip does not count as ready");
+        Check.Equal(0, _b.Platform.Spooler.Submissions.Count, "nothing sent during the blip");
+        _b.Platform.Avail = PrinterAvailability.Ready;
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "sent once Ready held");
+    }
+}
