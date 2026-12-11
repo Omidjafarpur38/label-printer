@@ -16,7 +16,7 @@ internal static class PagePrinter
     private const short DMPAPER_A4 = 9, DMPAPER_A5 = 11, DMORIENT_PORTRAIT = 1;
     private const int DM_ORIENTATION = 0x1, DM_PAPERSIZE = 0x2, DM_PAPERLENGTH = 0x4, DM_PAPERWIDTH = 0x8;
     private const int DM_OUT_BUFFER = 2, DM_IN_BUFFER = 8, DC_PAPERS = 2;
-    private const int HORZRES = 8, VERTRES = 10, LOGPIXELSX = 88, LOGPIXELSY = 90, NULL_BRUSH = 5;
+    private const int HORZRES = 8, VERTRES = 10, LOGPIXELSX = 88, LOGPIXELSY = 90, NULL_BRUSH = 5, PHYSICALWIDTH = 110, PHYSICALHEIGHT = 111;
     // DEVMODEW: 32 WCHAR device name (64 bytes), then spec/driver version, size, driver extra (2 bytes each), fields (4), orientation, paper size.
     private const int OffFields = 72, OffOrientation = 76, OffPaperSize = 78;
 
@@ -42,6 +42,23 @@ internal static class PagePrinter
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll", EntryPoint = "TextOutW", CharSet = CharSet.Unicode)]
     private static extern bool TextOut(IntPtr dc, int x, int y, string text, int length);
+
+    /// <summary>
+    /// The driver's resolution and the whole page it is set to (PHYSICALWIDTH/HEIGHT, i.e. the label stock in the driver's settings),
+    /// read from a device context with the queue's default settings. Nothing is printed. Null if the driver cannot be asked.
+    /// </summary>
+    public static DriverPage? DriverPage(string queue)
+    {
+        var dc = CreateDC("WINSPOOL", queue, null, IntPtr.Zero);
+        if (dc == IntPtr.Zero) return null;
+        try
+        {
+            int dx = GetDeviceCaps(dc, LOGPIXELSX), dy = GetDeviceCaps(dc, LOGPIXELSY), w = GetDeviceCaps(dc, PHYSICALWIDTH), h = GetDeviceCaps(dc, PHYSICALHEIGHT);
+            if (dx <= 0 || dy <= 0 || w <= 0 || h <= 0) return null;
+            return new DriverPage(dy, Math.Round(w * 25.4 / dx, 1), Math.Round(h * 25.4 / dy, 1));
+        }
+        finally { DeleteDC(dc); }
+    }
 
     /// <summary>Whether the driver lists the paper size. Null if the driver could not be asked.</summary>
     public static bool? Supports(string queue, string paper)

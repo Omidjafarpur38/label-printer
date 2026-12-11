@@ -29,6 +29,8 @@ internal sealed class TestPlatform : IPlatform, ISpoolerQueue
     public void Release(string queue, string spoolerRef, Guid jobId) { lock (Released) Released.Add(queue + "#" + spoolerRef); }
     public SpoolResult PrintTestPage(PrinterSelection printer, Guid jobId, Action<string> log) { TestPages.Add((printer.Queue, printer.Paper!)); return new(SpoolOutcome.Accepted, "77"); }
     public string? DriverName(string queue) => DriverCall is { } call ? call() : Driver;
+    public DriverPage? Page { get; set; }
+    public DriverPage? DriverPage(string queue) => Page;
     public FakeSpooler Spooler { get; } = new();
     public List<string> Deleted { get; } = [];
     public bool DeleteResult { get; set; } = true;
@@ -109,7 +111,7 @@ internal sealed class PanelBench : IDisposable
         WaitFor(() => State()["state"]!.GetValue<string>() == "Running", "worker running");
     }
 
-    public Guid Enqueue(int job)
+    public Guid Enqueue(int job, Func<JobOutput, JobOutput>? output = null)
     {
         var payload = Rig.Payload(job, 3000);
         var now = DateTimeOffset.UtcNow;
@@ -118,6 +120,7 @@ internal sealed class PanelBench : IDisposable
             CreatedAt = now.AddMinutes(-1), AuthorizationExpiresAt = now.AddMinutes(30), AgentMustNotSubmitAfter = now.AddMinutes(30),
             PrinterId = Rig.Printer,
         };
+        if (output is not null) env = env with { Output = output(env.Output) };
         Erp.Erp.Enqueue(env, payload);
         return env.JobId;
     }

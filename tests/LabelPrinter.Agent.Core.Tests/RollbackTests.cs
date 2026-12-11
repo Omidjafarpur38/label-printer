@@ -206,9 +206,14 @@ public sealed class ProgramBackupTests
     {
         using var b = new UpdateBench();
         var bk = Path.Combine(b.Root, "bk");
-        File.CreateSymbolicLink(Path.Combine(b.App, "dangling.dll"), Path.Combine(b.Root, "does-not-exist")); // File.Copy fails half way through
+        // File.Copy must fail half way through. A standard Windows account may not create symbolic links (no SeCreateSymbolicLinkPrivilege),
+        // so on Windows a file held open without sharing is used; elsewhere a dangling symbolic link.
+        FileStream? held = null;
+        if (OperatingSystem.IsWindows()) held = new FileStream(Path.Combine(b.App, "locked.dll"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        else File.CreateSymbolicLink(Path.Combine(b.App, "dangling.dll"), Path.Combine(b.Root, "does-not-exist"));
         var threw = false;
         try { ProgramBackup.Create(b.App, bk, "1.0.0"); } catch (IOException) { threw = true; }
+        finally { held?.Dispose(); }
         Check.True(threw, "creating the backup failed");
         Check.True(!Directory.Exists(bk), "no backup folder appears for a failed backup (only a .partial folder, which nothing reads)");
         Check.True(ProgramBackup.Verify(bk).Count > 0, "and a missing backup does not verify");

@@ -1,5 +1,7 @@
 using System.Text;
+using LabelPrinter.Agent.Core.Contracts;
 using LabelPrinter.Agent.Core.Jobs;
+using LabelPrinter.Agent.Core.Runtime;
 using LabelPrinter.Agent.Core.Printing;
 using LabelPrinter.Agent.Core.Spooling;
 using LabelPrinter.Agent.Core.Tests.Fakes;
@@ -143,9 +145,9 @@ public sealed class TestPrintTests
         Check.True(tspl.StartsWith("SIZE 50 mm,30 mm\r\n"), "TSPL size: " + tspl);
         Check.True(tspl.Contains("BOX 4,4,396,236,2") && tspl.EndsWith("PRINT 1,1\r\n"), "TSPL frame at the label edge, one copy: " + tspl);
         var zpl = Encoding.ASCII.GetString(TestLabel.Build("zpl", 203, 50, 30));
-        Check.True(zpl.StartsWith("^XA^PW400^LL240") && zpl.Contains("^PQ1^XZ"), "ZPL 50x30 mm at 203 dpi = 400x240 dots: " + zpl);
+        Check.True(zpl.StartsWith("^XA^MNY^PW400^LL240") && zpl.Contains("^PQ1^XZ"), "ZPL 50x30 mm at 203 dpi = 400x240 dots: " + zpl);
         var z300 = Encoding.ASCII.GetString(TestLabel.Build("zpl", 300, 100, 150));
-        Check.True(z300.StartsWith("^XA^PW1181^LL1772"), "dots scale with DPI: " + z300);
+        Check.True(z300.StartsWith("^XA^MNY^PW1181^LL1772"), "dots scale with DPI: " + z300);
         Check.Throws<ArgumentOutOfRangeException>(() => TestLabel.Build("escpos", 203, 50, 30), "only label languages");
     }
 
@@ -162,6 +164,9 @@ public sealed class TestPrintTests
         Check.Equal("tspl", PrinterLanguageGuess.FromDriverName("TSC TE244"), "TSC");
         Check.Equal("tspl", PrinterLanguageGuess.FromDriverName("Generic TSPL Driver"), "TSPL");
         Check.Equal(null, PrinterLanguageGuess.FromDriverName("Xprinter XP-365B"), "ambiguous vendor");
+        Check.Equal("tspl", PrinterLanguageGuess.FromDriverName("4BARCODE 4B-2054TF"), "the INNO test printer's driver (TSC-compatible)");
+        Check.Equal(null, PrinterLanguageGuess.FromDriverName("Godex G500 EZPL"), "EZPL is not ZPL");
+        Check.Equal(null, PrinterLanguageGuess.FromDriverName("ZDesigner LP 2844 (EPL)"), "a Zebra EPL driver is not guessed from the brand");
         Check.Equal(null, PrinterLanguageGuess.FromDriverName("Microsoft Print to PDF"), "not a label printer");
         Check.Equal(null, PrinterLanguageGuess.FromDriverName("TSC ZPL emulation"), "both: inconclusive");
         Check.Equal(null, PrinterLanguageGuess.FromDriverName(null), "no driver");
@@ -280,5 +285,166 @@ public sealed class PanelQueueTests : IDisposable
         var slow = _b.Post("/api/printer/detect", new { queue = "Test Queue" });
         Check.Equal("unknown", slow.Body["language"]!.GetValue<string>(), "timeout = unknown");
         Check.True(watch.Elapsed < TimeSpan.FromSeconds(8), "answered within the timeout: " + watch.Elapsed);
+    }
+}
+
+/// <summary>Label stock: following the Flow Studio design, fixed stock with mismatch refusal, set-up and calibration commands.</summary>
+public sealed class MediaTests
+{
+    private static readonly MediaSpec Loaded = new(100, 65, 2);
+
+    [Test] public void MismatchNamesWhatDiffersAndToleratesRounding()
+    {
+        Check.Equal("MEDIA_HEIGHT_MISMATCH", MediaRules.Mismatch(new(100, 60, 2), Loaded), "the INNO case: 100x60 design on 100x65 labels");
+        Check.Equal("MEDIA_WIDTH_MISMATCH", MediaRules.Mismatch(new(80, 65, 2), Loaded), "width");
+        Check.Equal("MEDIA_GAP_MISMATCH", MediaRules.Mismatch(new(100, 65, 3), Loaded), "gap");
+        Check.Equal("MEDIA_MODE_MISMATCH", MediaRules.Mismatch(new(100, 65, 0), Loaded), "continuous design on gap labels");
+        Check.Equal(null, MediaRules.Mismatch(new(100.4, 64.6, 2.3), Loaded), "rounding (inches, dots) is not another stock");
+        Check.Equal(null, MediaRules.Mismatch(new(100, 140, 0), new(100, 65, 0)), "a continuous roll takes any length");
+        Check.Equal("MEDIA_WIDTH_MISMATCH", MediaRules.Mismatch(new(60, 140, 0), new(100, 65, 0)), "but not another width");
+    }
+
+    [Test] public void SetupCommandsSetSizeGapOrContinuousAndCalibrateOnlyGapStock()
+    {
+        var gap = Encoding.ASCII.GetString(MediaRules.Setup("tspl", Loaded, 203, calibrate: true));
+        Check.Equal("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT\r\n", gap, "TSPL gap labels + sensor calibration, nothing printed");
+        var cont = Encoding.ASCII.GetString(MediaRules.Setup("tspl", new(100, 150, 0), 203, calibrate: true));
+        Check.Equal("SIZE 100 mm,150 mm\r\nGAP 0 mm,0 mm\r\n", cont, "TSPL continuous: GAP 0, no gap detection");
+        var zpl = Encoding.ASCII.GetString(MediaRules.Setup("zpl", Loaded, 203, calibrate: true));
+        Check.Equal("^XA^MNY^PW799^LL519^XZ\n~JC\n", zpl, "ZPL web sensing + calibration, dots at 203 dpi");
+        Check.True(Encoding.ASCII.GetString(MediaRules.Setup("zpl", new(100, 150, 0), 300, calibrate: true)).StartsWith("^XA^MNN^PW1181^LL1772^XZ"), "ZPL continuous");
+        Check.True(!Encoding.ASCII.GetString(TestLabel.Build("tspl", 203, 100, 150, 0)).Contains("GAP 2"), "test label on a continuous roll");
+        Check.True(Encoding.ASCII.GetString(TestLabel.Build("tspl", 203, 100, 150, 0)).Contains("GAP 0 mm,0 mm\r\nSPEED 3"), "continuous, slow for quality");
+    }
+
+    private static (MediaFollowingSpooler Spooler, FakeSpooler Jobs, FakeSpooler Setup, List<MediaSpec> Adopted) Following(JobOutput? output, MediaSpec current)
+    {
+        var jobs = new FakeSpooler(); var setup = new FakeSpooler(); var adopted = new List<MediaSpec>();
+        return (new MediaFollowingSpooler(jobs, setup, _ => output, current, "tspl", 203, adopted.Add, _ => { }), jobs, setup, adopted);
+    }
+
+    private static SpoolRequest Request(Guid id) => new(id, Rig.Printer, PrinterLanguage.Tspl, "tspl-bitmap-v1", Transport.SpoolerRaw, Rig.Payload());
+
+    [Test] public void FollowingFlowStudioCalibratesOnlyWhenTheDesignChangesTheStock()
+    {
+        var output = Rig.Envelope(Rig.Payload()).Output with { MediaWidthMm = 100, MediaHeightMm = 65, GapMm = 2 };
+        var same = Following(output, Loaded);
+        Check.Equal(SpoolOutcome.Accepted, same.Spooler.Submit(Request(Guid.NewGuid())).Outcome, "same stock");
+        Check.Equal(0, same.Setup.Submissions.Count, "no set-up, no wasted labels");
+        Check.Equal(1, same.Jobs.Submissions.Count, "the job goes straight through");
+
+        var changed = Following(output, new(100, 60, 2));
+        var id = Guid.NewGuid();
+        Check.Equal(SpoolOutcome.Accepted, changed.Spooler.Submit(Request(id)).Outcome, "printed after set-up");
+        Check.True(Encoding.ASCII.GetString(changed.Setup.Submissions.Single().Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT"), "set-up for the design's stock first");
+        Check.True(changed.Jobs.Submissions.Single().Payload.SequenceEqual(Rig.Payload()), "the job's own bytes, unchanged");
+        Check.Equal(new MediaSpec(100, 65, 2), changed.Adopted.Single(), "the new stock is saved");
+        changed.Spooler.Submit(Request(Guid.NewGuid()));
+        Check.Equal(1, changed.Setup.Submissions.Count, "the next job on the same stock needs no set-up");
+
+        var absent = Following(output with { MediaWidthMm = null, MediaHeightMm = null, GapMm = null }, Loaded);
+        absent.Spooler.Submit(Request(Guid.NewGuid()));
+        Check.Equal(0, absent.Setup.Submissions.Count, "no media in the envelope: the saved stock is kept");
+    }
+
+    [Test] public void RefusedSetupMeansTheJobIsNotWrittenAtAll()
+    {
+        var output = Rig.Envelope(Rig.Payload()).Output with { MediaWidthMm = 100, MediaHeightMm = 65, GapMm = 2 };
+        var f = Following(output, new(50, 30, 2));
+        f.Setup.Then(new SpoolResult(SpoolOutcome.RejectedNothingWritten, ErrorCode: "PRINTER_OPEN_FAILED"));
+        var r = f.Spooler.Submit(Request(Guid.NewGuid()));
+        Check.Equal(SpoolOutcome.RejectedNothingWritten, r.Outcome, "certain: nothing of the job was written");
+        Check.Equal("MEDIA_SETUP_FAILED", r.ErrorCode, "code");
+        Check.Equal(0, f.Jobs.Submissions.Count, "job not sent onto a printer set up for another label");
+        Check.Equal(0, f.Adopted.Count, "the stock is not changed");
+    }
+
+    [Test] public void FixedStockRefusesOtherDesignsBeforeDownloadAndStudioModeTakesThem()
+    {
+        var env = Rig.Envelope(Rig.Payload()) with { PrinterId = Rig.Printer };
+        env = env with { Output = env.Output with { MediaWidthMm = 100, MediaHeightMm = 60, GapMm = 2 } };
+        var fixedStock = new AgentSettings(new PrinterSelection(Guid.NewGuid(), "Q", "tspl", 203, 100, 65, Rig.Printer, GapMm: 2, MediaSource: MediaSource.Fixed));
+        Check.Equal("MEDIA_HEIGHT_MISMATCH", fixedStock.Refuse(env), "fixed stock: refused, never printed shifted");
+        Check.Equal(null, fixedStock.Refuse(env with { Output = env.Output with { MediaHeightMm = 65 } }), "matching design accepted");
+        var studio = fixedStock with { Printer = fixedStock.Printer! with { MediaSource = MediaSource.Studio } };
+        Check.Equal(null, studio.Refuse(env), "following Flow Studio: the design decides");
+        Check.Equal("PRINTER_DPI_MISMATCH", studio.Refuse(env with { Output = env.Output with { Dpi = 300 } }), "but a 300 dpi design on a 203 dpi printer is still refused");
+    }
+
+    [Test] public void OlderSettingsFollowFlowStudioWithATwoMillimetreGap()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lp-media-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "settings.json"),
+                "{\"Printer\":{\"LocalPrinterId\":\"" + Guid.NewGuid() + "\",\"Queue\":\"INNO\",\"Language\":\"tspl\",\"Dpi\":203,\"WidthMm\":100,\"HeightMm\":60,\"ErpPrinterId\":null},\"Paused\":false}");
+            var p = AgentSettings.Load(dir).Printer!;
+            Check.True(p.FollowsStudio, "absent source = follow Flow Studio");
+            Check.Equal(new MediaSpec(100, 60, 2), p.Media, "absent gap = 2 mm");
+            AgentSettings.Load(dir).Save(dir);
+            Check.True(!File.ReadAllText(Path.Combine(dir, "settings.json")).Contains("GapMm"), "rewritten unchanged: older programs still read it");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
+
+/// <summary>The printer form, calibration and Flow Studio sizes through the real control panel and worker.</summary>
+public sealed class PanelMediaTests : IDisposable
+{
+    private readonly PanelBench _b = new();
+    public void Dispose() => _b.Dispose();
+
+    [Test] public void AJobDesignedForAnotherLabelSetsUpThePrinterFirstAndTheWindowShowsTheNewSize()
+    {
+        _b.PairAndSelect(); // 50x30, follows Flow Studio
+        var id = _b.Enqueue(31, o => o with { MediaWidthMm = 100, MediaHeightMm = 65, GapMm = 2 });
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "submitted");
+        var sent = _b.Platform.Spooler.Submissions;
+        Check.Equal(2, sent.Count, "set-up, then the job");
+        Check.True(Encoding.ASCII.GetString(sent[0].Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT"), "set-up for 100x65 first");
+        Check.Equal(id, sent[1].JobId, "then the job itself");
+        var p = _b.State()["printer"]!;
+        Check.Equal(65.0, p["heightMm"]!.GetValue<double>(), "the window shows the size of the design");
+        Check.Equal(65.0, _b.Job(id)!["media"]!["heightMm"]!.GetValue<double>(), "the job shows the size it was designed for");
+        Check.Sequence([true, false], _b.Platform.RetainFlags.Take(2).ToList(), "the job is kept in the queue to read its completion; the set-up job is not");
+    }
+
+    [Test] public void FixedStockRefusesAMismatchedJobWithAClearCodeAndPrintsNothing()
+    {
+        _b.PairAndSelect();
+        var r = _b.Post("/api/printer", new { queue = "Test Queue", language = "tspl", dpi = 203, widthMm = 50, heightMm = 65, gapMm = 2, source = "fixed" });
+        Check.True(r.Status == 200 && r.Body["message"]!.GetValue<string>().Contains("عدم تطابق"), "saved: " + r.Body);
+        PanelBench.WaitFor(() => _b.State()["state"]!.GetValue<string>() == "Running", "running");
+        var id = _b.Enqueue(32); // designed for 50x30
+        PanelBench.WaitFor(() => _b.Job(id)?["error"]?.GetValue<string>() == "MEDIA_HEIGHT_MISMATCH", "refused with the reason");
+        Check.Equal("failed", _b.JobState(id), "failed: nothing printed");
+        Check.Equal(0, _b.Platform.Spooler.Submissions.Count, "nothing reached the printer");
+        Check.Equal("fixed", _b.State()["printer"]!["source"]!.GetValue<string>(), "source kept");
+    }
+
+    [Test] public void CalibrationAndContinuousRollGoThroughTheSamePath()
+    {
+        _b.PairAndSelect();
+        Check.True(_b.Post("/api/printer/calibrate").Status == 400, "needs confirmation");
+        var r = _b.Post("/api/printer/calibrate", new { confirm = true });
+        Check.True(r.Status == 200, "calibration queued: " + r.Body);
+        Check.Equal("SIZE 50 mm,30 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT\r\n", Encoding.ASCII.GetString(_b.Platform.Spooler.Submissions.Single().Payload), "saved stock + sensor calibration");
+        Check.True(_b.Post("/api/printer", new { queue = "Test Queue", language = "tspl", dpi = 203, widthMm = 100, heightMm = 150, gapMm = 0 }).Status == 200, "continuous roll saved");
+        Check.Equal(0.0, _b.State()["printer"]!["gapMm"]!.GetValue<double>(), "gap 0 = continuous");
+        Check.True(_b.Post("/api/printer/test", new { confirm = true }).Status == 200, "test print");
+        Check.True(Encoding.ASCII.GetString(_b.Platform.Spooler.Submissions.Last().Payload).Contains("GAP 0 mm,0 mm"), "test label printed as continuous");
+        Check.True(_b.Post("/api/printer", new { queue = "Test Queue", language = "tspl", dpi = 203, widthMm = 50, heightMm = 30, gapMm = 31 }).Status == 400, "gap out of range");
+    }
+
+    [Test] public void DetectionReadsTheDriversResolutionAndLabelSize()
+    {
+        _b.Platform.Driver = "4BARCODE 4B-2054TF";
+        _b.Platform.Page = new DriverPage(203, 100, 65);
+        var r = _b.Post("/api/printer/detect", new { queue = "Test Queue" }).Body;
+        Check.Equal("tspl", r["language"]!.GetValue<string>(), "4BARCODE is TSPL");
+        Check.Equal(203, r["dpi"]!.GetValue<int>(), "resolution from the driver");
+        Check.Equal(65.0, r["pageHeightMm"]!.GetValue<double>(), "label size set in the driver");
+        Check.True(r["message"]!.GetValue<string>().Contains("4BARCODE"), "the driver is named: " + r);
     }
 }

@@ -89,3 +89,8 @@ bdi,.ltr{unicode-bidi:isolate}
 h3.sub{font-size:14px;margin:4px 0 6px}
 .history{margin-top:10px}.history summary{font-size:14px}.history .jobs{max-height:300px;overflow:auto;margin-top:8px}
 @media (max-width:560px){.printer-grid{grid-template-columns:1fr}}
+.row.three{grid-template-columns:1fr 1fr 1fr}.row.four{grid-template-columns:repeat(4,1fr)}
+.paper.continuous{border-top-style:dashed;border-bottom-style:dashed}
+.guide ol.steps>li{margin:10px 0}.guide ol.steps>li>h3{margin:4px 0}
+.guide table.trouble{border-collapse:collapse;width:100%;font-size:14px}.guide .trouble th,.guide .trouble td{border:1px solid var(--line,#ccc);padding:6px 8px;vertical-align:top;text-align:start}
+@media (max-width:560px){.row.three,.row.four{grid-template-columns:1fr}}

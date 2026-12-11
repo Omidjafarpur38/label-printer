@@ -59,8 +59,16 @@ Raw example: a TSPL/ZPL/ESC-POS job is unchanged and never inspected beyond the 
 - **Test print** (control window, printer tab): one fixed calibration label (frame at the label edge + `FLOW PRINT TEST`, TSPL or ZPL, `Printing/TestPrint.cs`) on the
   *saved* printer through the same RAW spooler path as ERP jobs; the window shows what Windows answered (job number, or the refusal code) and the
   elapsed time. It is not an ERP job: never journaled, never reported, not retained in the queue.
-- **Language "Auto"**: guessed from the queue's driver name (Zebra/ZDesigner → ZPL, TSC/TSPL → TSPL), on a background task with a 5 s bound.
-  Anything else, both, or a timeout → "Unknown"; the operator chooses.
+- **Language "Auto"**: guessed from the queue's driver name (Zebra/ZDesigner → ZPL; TSC, 4BARCODE, iDPRT, TSPL → TSPL; EPL/EZPL/DPL drivers
+  never guessed), on a background task with a 5 s bound, also when a queue is picked. The driver's resolution and page size are read too (GDI
+  `LOGPIXELSY`, `PHYSICALWIDTH/HEIGHT`); a driver page size that differs from the form is shown as a warning. Anything else, both, or a
+  timeout → "Unknown"; the operator chooses.
+- **Label stock** (`Printing/Media.cs`, findings in `inno-test-findings.md`): `MediaSource` *studio* (default, also for older settings) follows
+  each job's `output.mediaMm`/`gapMm`; when they differ from the last stock, `MediaFollowingSpooler` first queues a set-up job (TSPL
+  `SIZE`/`GAP`/`GAPDETECT`, ZPL `^MN`/`^PW`/`^LL` + `~JC`; continuous = gap 0 → `GAP 0,0` / `^MNN`, no calibration), then the job's
+  unchanged bytes; a refused set-up means the job is not written (`MEDIA_SETUP_FAILED`). *fixed* refuses other designs before download
+  (`MEDIA_*_MISMATCH`, tolerance 0.5 mm). The PNG raster path uses the job's media. "Calibrate paper" sends the set-up alone. The commands
+  follow the TSC/Zebra manuals and are **not yet observed on hardware**.
 - **A4/A5**: the queue is driven through its Windows driver (GDI): paper requested only if the driver lists it, printable area and resolution
   read from the driver, quality left at the driver default; no DPI is entered. Today only the test page uses it. ERP jobs are **not** routed to a
   page printer: the ERP printer contract carries TSPL/ZPL only, so the agent does not register a page printer (worker state NoPrinter with a
