@@ -418,7 +418,7 @@ internal static class Program
         if (!AgentHost.CreatePlatform().Queues().Contains(queue, StringComparer.OrdinalIgnoreCase)) throw new ArgumentException($"no print queue named '{queue}'");
         if (!Flag(args, "--yes")) return Fail(1, $"this sends {bytes.Length} bytes once, RAW, to '{queue}'. Re-run with --yes to confirm.");
         var printer = Guid.NewGuid();
-        var spooler = new WindowsRawSpooler(queue, printer, Console.WriteLine);
+        var spooler = new WindowsRawSpooler(queue, printer, Console.WriteLine, retain: false); // no ledger watches this job: never leave it retained
         var result = spooler.Submit(new Core.Spooling.SpoolRequest(Guid.NewGuid(), printer, PrinterLanguage.Tspl, "manual", Transport.SpoolerRaw, bytes));
         Console.WriteLine($"outcome: {result.Outcome} spooler job: {result.SpoolerJobRef ?? "-"} error: {result.ErrorCode ?? "-"}");
         Console.WriteLine("A spooler acknowledgement does not prove that anything was printed.");
