@@ -22,7 +22,26 @@
       "**/*.svg",
       "**/*.mp4",
       "**/*.glb",
-      "**/*.gltf"
+      "**/*.gltf",
+      "**/.env",
+      "**/.env.*",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.p12",
+      "**/*.pfx",
+      "**/id_rsa*",
+      "**/*.map",
+      "**/*.min.js",
+      "**/*.min.css",
+      "**/coverage/**",
+      "**/.git/**",
+      "**/.cache/**",
+      "**/.claude/**",
+      "**/.codex/**",
+      "**/.opencode/**",
+      "**/.agents/**",
+      "**/.github/**",
+      "**/repomix-output.*"
     ]
   }
 }
