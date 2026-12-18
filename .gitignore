@@ -3,3 +3,6 @@ obj/
 *.user
 .vs/
 TestResults/
+
+# Repomix bundle (temporary, never commit)
+repomix-output.xml
