@@ -26,7 +26,11 @@ public static class TrustedKeys
         // The private half exists only as the secret RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA and the owner's offline backup.
         "MCowBQYDK2VwAyEAyxedzcRdf072d5+ltjwjZp/CjfLJyZ/TKorDXiv5qLA=",
     ];
-    public static readonly string[] FlowStableSpkiBase64 = [];
+    public static readonly string[] FlowStableSpkiBase64 = [
+        // Stable key #1 (created 2026-12-18 on the owner's PC), fingerprint 1d42656bdee72a928ca23c24578c01113d559445fdc100e709fc278eba67dc3e.
+        // The private half exists only as the secret RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_STABLE and the owner's offline backup.
+        "MCowBQYDK2VwAyEAowU/MEqluDlWiM+FwV77M6NU0xHVZeFEfe6lgucpzPg=",
+    ];
 
     public static IReadOnlyList<byte[]> FlowAnchors(string channel) =>
         [.. (channel switch { "beta" => FlowBetaSpkiBase64, "stable" => FlowStableSpkiBase64, _ => [] }).Select(Convert.FromBase64String)];

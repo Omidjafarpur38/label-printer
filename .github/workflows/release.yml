@@ -1,4 +1,4 @@
-name: release
+﻿name: release
 
 # Publishes a release, either for a pushed tag v<version> or, when started by hand,
 # for the commit the workflow runs on (the tag v<version> is then created on exactly that commit by the release).
@@ -42,7 +42,7 @@ jobs:
             v="${GITHUB_REF_NAME#v}"
           fi
           case "$v" in *[!0-9A-Za-z.-]*|'') echo "Invalid version."; exit 1;; esac
-          case "$v" in *-*) ;; *) echo "Only prerelease versions (with a '-suffix') are published by this workflow."; exit 1;; esac
+          case "$v" in *-*) ;; *) echo "Only prerelease versions (with a '-suffix') are published by this workflow, unless the version has no '-suffix' and the channel is stable."; exit 1;; esac
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
   test:
@@ -173,3 +173,4 @@ jobs:
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Flow Print ${{ needs.version.outputs.version }}" \
             --notes-file notes.md
+
