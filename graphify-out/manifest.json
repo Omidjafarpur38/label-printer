@@ -1,605 +1,605 @@
 {
   ".claude/settings.json": {
-    "mtime": 1797602106.300052,
-    "seen": 1797602120.0342226,
+    "mtime": 1797638653.2451596,
+    "seen": 1797638664.1854744,
     "ast_hash": "0a0ef578e59e2bb38c69f1dcb49a0e1a",
     "semantic_hash": "0a0ef578e59e2bb38c69f1dcb49a0e1a",
     "ast_empty": true
   },
   ".codex/hooks.json": {
-    "mtime": 1797602106.3003867,
-    "seen": 1797602120.034227,
+    "mtime": 1797638653.245617,
+    "seen": 1797638664.185478,
     "ast_hash": "005ac71c84af2cae38e255e2b9de2411",
     "semantic_hash": "005ac71c84af2cae38e255e2b9de2411",
     "ast_empty": true
   },
   ".github/workflows/build-installer.yml": {
-    "mtime": 1797602106.3011477,
-    "seen": 1797602120.0342288,
+    "mtime": 1797638653.2465878,
+    "seen": 1797638664.1854804,
     "ast_hash": "6c5e17ec0d1f965b631a2ce10dc440b2",
     "semantic_hash": "6c5e17ec0d1f965b631a2ce10dc440b2"
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797602106.3011827,
-    "seen": 1797602120.0342872,
+    "mtime": 1797638653.2466443,
+    "seen": 1797638664.1854823,
     "ast_hash": "50770e1ce7059a9e570729786c4af0fd",
     "semantic_hash": "50770e1ce7059a9e570729786c4af0fd"
   },
   ".github/workflows/codebase-intelligence-sync.yml": {
-    "mtime": 1797602106.3011827,
-    "seen": 1797602120.0343156,
+    "mtime": 1797638653.2466443,
+    "seen": 1797638664.1854835,
     "ast_hash": "cc3afeec4422360e7b10d091799db23d",
     "semantic_hash": "cc3afeec4422360e7b10d091799db23d"
   },
   ".github/workflows/release.yml": {
-    "mtime": 1797602106.3011827,
-    "seen": 1797602120.0343409,
-    "ast_hash": "8bf8d249f072a7bdcf2821e2003cbe6b",
-    "semantic_hash": "8bf8d249f072a7bdcf2821e2003cbe6b"
+    "mtime": 1797638653.2466443,
+    "seen": 1797638664.1854846,
+    "ast_hash": "71128b0a2616d010aa02c123142dbabb",
+    "semantic_hash": "71128b0a2616d010aa02c123142dbabb"
   },
   "LabelPrinter.slnx": {
-    "mtime": 1797602106.3014188,
-    "seen": 1797602120.0343654,
+    "mtime": 1797638653.2471836,
+    "seen": 1797638664.1854856,
     "ast_hash": "b9aafc4c55891b990f69fbbaef6803e7",
     "semantic_hash": "b9aafc4c55891b990f69fbbaef6803e7"
   },
   "global.json": {
-    "mtime": 1797602106.3040495,
-    "seen": 1797602120.0343866,
+    "mtime": 1797638653.2501833,
+    "seen": 1797638664.1854868,
     "ast_hash": "be898355a76bba7c9e864e085e83a229",
     "semantic_hash": "be898355a76bba7c9e864e085e83a229",
     "ast_empty": true
   },
   "repomix.config.json": {
-    "mtime": 1797602106.323391,
-    "seen": 1797602120.0343885,
+    "mtime": 1797638653.2689166,
+    "seen": 1797638664.1854887,
     "ast_hash": "12b4e146ae56e24aae06fbaf9fdd3956",
     "semantic_hash": "12b4e146ae56e24aae06fbaf9fdd3956",
     "ast_empty": true
   },
   "src/LabelPrinter.Agent.Background/LabelPrinter.Agent.Background.csproj": {
-    "mtime": 1797602106.323558,
-    "seen": 1797602120.03441,
+    "mtime": 1797638653.2690792,
+    "seen": 1797638664.18549,
     "ast_hash": "a904f5f51458d4c342d4b720484e189b",
     "semantic_hash": "a904f5f51458d4c342d4b720484e189b"
   },
   "src/LabelPrinter.Agent.Background/packages.lock.json": {
-    "mtime": 1797602106.323595,
-    "seen": 1797602120.0344365,
+    "mtime": 1797638653.269135,
+    "seen": 1797638664.1854908,
     "ast_hash": "9d0b8c8ce6b90d3644726571881035c9",
     "semantic_hash": "9d0b8c8ce6b90d3644726571881035c9"
   },
   "src/LabelPrinter.Agent.Core/Contracts/Contract.cs": {
-    "mtime": 1797602106.3236318,
-    "seen": 1797602120.0344603,
+    "mtime": 1797638653.2691877,
+    "seen": 1797638664.185492,
     "ast_hash": "c9ae78d2d45c1b6c8feae7d8cc04d1e7",
     "semantic_hash": "c9ae78d2d45c1b6c8feae7d8cc04d1e7"
   },
   "src/LabelPrinter.Agent.Core/Contracts/EnvelopeValidator.cs": {
-    "mtime": 1797602106.3236766,
-    "seen": 1797602120.0344863,
+    "mtime": 1797638653.269251,
+    "seen": 1797638664.185493,
     "ast_hash": "8718be8484fc1b58da4e72de00a6b6e7",
     "semantic_hash": "8718be8484fc1b58da4e72de00a6b6e7"
   },
   "src/LabelPrinter.Agent.Core/Contracts/ErpWire.cs": {
-    "mtime": 1797602106.3236766,
-    "seen": 1797602120.0345318,
+    "mtime": 1797638653.269251,
+    "seen": 1797638664.1854937,
     "ast_hash": "c8aeea3c9ad84a5627d55ecca2a896ac",
     "semantic_hash": "c8aeea3c9ad84a5627d55ecca2a896ac"
   },
   "src/LabelPrinter.Agent.Core/Erp/ErpSync.cs": {
-    "mtime": 1797602106.3236766,
-    "seen": 1797602120.0345576,
+    "mtime": 1797638653.269251,
+    "seen": 1797638664.185495,
     "ast_hash": "a03a154cfbbbc4bca4745061c5648a4d",
     "semantic_hash": "a03a154cfbbbc4bca4745061c5648a4d"
   },
   "src/LabelPrinter.Agent.Core/Erp/HttpErpClient.cs": {
-    "mtime": 1797602106.3238146,
-    "seen": 1797602120.0345829,
+    "mtime": 1797638653.2694461,
+    "seen": 1797638664.1854959,
     "ast_hash": "f8d5781830cfc8731e8ec4c52cfb0a03",
     "semantic_hash": "f8d5781830cfc8731e8ec4c52cfb0a03"
   },
   "src/LabelPrinter.Agent.Core/Erp/IErpClient.cs": {
-    "mtime": 1797602106.3238146,
-    "seen": 1797602120.0346076,
+    "mtime": 1797638653.2694461,
+    "seen": 1797638664.1854966,
     "ast_hash": "a3efa76bf4c9d1dd553b5bc688eba560",
     "semantic_hash": "a3efa76bf4c9d1dd553b5bc688eba560"
   },
   "src/LabelPrinter.Agent.Core/JobLedger.cs": {
-    "mtime": 1797602106.3238146,
-    "seen": 1797602120.0346317,
+    "mtime": 1797638653.2694461,
+    "seen": 1797638664.1854975,
     "ast_hash": "4d827c372161ae8289c081e5fb374448",
     "semantic_hash": "4d827c372161ae8289c081e5fb374448"
   },
   "src/LabelPrinter.Agent.Core/Jobs/JobModel.cs": {
-    "mtime": 1797602106.3238146,
-    "seen": 1797602120.0346553,
+    "mtime": 1797638653.2694461,
+    "seen": 1797638664.1854985,
     "ast_hash": "e277ae948fa4af32efc11221c865ba6d",
     "semantic_hash": "e277ae948fa4af32efc11221c865ba6d"
   },
   "src/LabelPrinter.Agent.Core/Journal/JournalCodec.cs": {
-    "mtime": 1797602106.3238146,
-    "seen": 1797602120.0346804,
+    "mtime": 1797638653.2694461,
+    "seen": 1797638664.1854994,
     "ast_hash": "7676b44f932a764b1d7ae4f1d96f5983",
     "semantic_hash": "7676b44f932a764b1d7ae4f1d96f5983"
   },
   "src/LabelPrinter.Agent.Core/Journal/Storage.cs": {
-    "mtime": 1797602106.3241239,
-    "seen": 1797602120.0347064,
+    "mtime": 1797638653.2698188,
+    "seen": 1797638664.1855004,
     "ast_hash": "20a31d169aad1b25d58a3c758562f5a2",
     "semantic_hash": "20a31d169aad1b25d58a3c758562f5a2"
   },
   "src/LabelPrinter.Agent.Core/LabelPrinter.Agent.Core.csproj": {
-    "mtime": 1797602106.3241239,
-    "seen": 1797602120.034732,
+    "mtime": 1797638653.2698188,
+    "seen": 1797638664.1855013,
     "ast_hash": "972a666689254ba3cf55e32c069bfa22",
     "semantic_hash": "972a666689254ba3cf55e32c069bfa22"
   },
   "src/LabelPrinter.Agent.Core/Printing/Media.cs": {
-    "mtime": 1797602106.3241239,
-    "seen": 1797602120.0347555,
+    "mtime": 1797638653.2698188,
+    "seen": 1797638664.1855023,
     "ast_hash": "27dd6d6ca49141eea4950d890075de10",
     "semantic_hash": "27dd6d6ca49141eea4950d890075de10"
   },
   "src/LabelPrinter.Agent.Core/Printing/PayloadKind.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0347817,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855032,
     "ast_hash": "a180eb2e2661aef68a151573d7899e2a",
     "semantic_hash": "a180eb2e2661aef68a151573d7899e2a"
   },
   "src/LabelPrinter.Agent.Core/Printing/PrintFeatures.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0348067,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855044,
     "ast_hash": "ee306e8fbad9e20d5134d40a162f9ee7",
     "semantic_hash": "ee306e8fbad9e20d5134d40a162f9ee7"
   },
   "src/LabelPrinter.Agent.Core/Printing/PrinterResolver.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0348315,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855056,
     "ast_hash": "878319408f6e40ecc0fbfb37e78716ce",
     "semantic_hash": "878319408f6e40ecc0fbfb37e78716ce"
   },
   "src/LabelPrinter.Agent.Core/Printing/QzAdapter.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0348556,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855063,
     "ast_hash": "2711c112c8ab52566c625ffe1f9889df",
     "semantic_hash": "2711c112c8ab52566c625ffe1f9889df"
   },
   "src/LabelPrinter.Agent.Core/Printing/QzClient.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0348794,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.185507,
     "ast_hash": "b49d5b13eba755e0aa1b4b8139ea571a",
     "semantic_hash": "b49d5b13eba755e0aa1b4b8139ea571a"
   },
   "src/LabelPrinter.Agent.Core/Printing/Raster.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0349028,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.185508,
     "ast_hash": "4ae04a6b45ba0411bf431135c0a803af",
     "semantic_hash": "4ae04a6b45ba0411bf431135c0a803af"
   },
   "src/LabelPrinter.Agent.Core/Printing/RoutingSpooler.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.034926,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855092,
     "ast_hash": "f7ccca5f011fa52674a62546f114825e",
     "semantic_hash": "f7ccca5f011fa52674a62546f114825e"
   },
   "src/LabelPrinter.Agent.Core/Printing/TestPrint.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0349498,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.18551,
     "ast_hash": "b421aae956ac713685dd15b7d55899d4",
     "semantic_hash": "b421aae956ac713685dd15b7d55899d4"
   },
   "src/LabelPrinter.Agent.Core/Remote/RemoteCommand.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0349748,
+    "mtime": 1797638653.269958,
+    "seen": 1797638664.1855109,
     "ast_hash": "711507ea1cd2eba0d85c990156ffaf80",
     "semantic_hash": "711507ea1cd2eba0d85c990156ffaf80"
   },
   "src/LabelPrinter.Agent.Core/Runtime/AgentRunner.cs": {
-    "mtime": 1797602106.324207,
-    "seen": 1797602120.0349994,
+    "mtime": 1797638653.2701836,
+    "seen": 1797638664.1855118,
     "ast_hash": "77ef349e6fef8d535bbb35828b85e586",
     "semantic_hash": "77ef349e6fef8d535bbb35828b85e586"
   },
   "src/LabelPrinter.Agent.Core/Runtime/IdentityStore.cs": {
-    "mtime": 1797602106.3245482,
-    "seen": 1797602120.0350242,
+    "mtime": 1797638653.2704337,
+    "seen": 1797638664.185513,
     "ast_hash": "7ee7b35be89f99bef3af5a4bb3ddc35c",
     "semantic_hash": "7ee7b35be89f99bef3af5a4bb3ddc35c"
   },
   "src/LabelPrinter.Agent.Core/Spooling/ISpooler.cs": {
-    "mtime": 1797602106.3245482,
-    "seen": 1797602120.035047,
+    "mtime": 1797638653.2704337,
+    "seen": 1797638664.185514,
     "ast_hash": "557855b8e3243c228b31e303d333ad31",
     "semantic_hash": "557855b8e3243c228b31e303d333ad31"
   },
   "src/LabelPrinter.Agent.Core/Spooling/SpoolerWatch.cs": {
-    "mtime": 1797602106.3246157,
-    "seen": 1797602120.035072,
+    "mtime": 1797638653.2705407,
+    "seen": 1797638664.1855147,
     "ast_hash": "e89b27f566f7a8d66c57d06b00f7e7c1",
     "semantic_hash": "e89b27f566f7a8d66c57d06b00f7e7c1"
   },
   "src/LabelPrinter.Agent.Core/Updates/Ed25519.cs": {
-    "mtime": 1797602106.3246157,
-    "seen": 1797602120.0350952,
+    "mtime": 1797638653.2705407,
+    "seen": 1797638664.1855159,
     "ast_hash": "4cc98c33b17a9073c3c8dfa5d7dba8e3",
     "semantic_hash": "4cc98c33b17a9073c3c8dfa5d7dba8e3"
   },
   "src/LabelPrinter.Agent.Core/Updates/FlowRelease.cs": {
-    "mtime": 1797602106.3246884,
-    "seen": 1797602120.0351198,
+    "mtime": 1797638653.2706442,
+    "seen": 1797638664.1855166,
     "ast_hash": "741971e62d58efb40ee1ffb44f065c6f",
     "semantic_hash": "741971e62d58efb40ee1ffb44f065c6f"
   },
   "src/LabelPrinter.Agent.Core/Updates/Rollback/ProgramBackup.cs": {
-    "mtime": 1797602106.3246884,
-    "seen": 1797602120.0351439,
+    "mtime": 1797638653.2706442,
+    "seen": 1797638664.1855175,
     "ast_hash": "cb7f93668ba7a0ba16afd7fd8cd2475b",
     "semantic_hash": "cb7f93668ba7a0ba16afd7fd8cd2475b"
   },
   "src/LabelPrinter.Agent.Core/Updates/Rollback/UpdateGuard.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0351708,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855183,
     "ast_hash": "77061ba86181a4c285f770da5d205dfe",
     "semantic_hash": "77061ba86181a4c285f770da5d205dfe"
   },
   "src/LabelPrinter.Agent.Core/Updates/Rollback/UpdateHealth.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0351973,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855195,
     "ast_hash": "358bf1bf398ba5a79883b1d79550d4c2",
     "semantic_hash": "358bf1bf398ba5a79883b1d79550d4c2"
   },
   "src/LabelPrinter.Agent.Core/Updates/Rollback/UpdateTransaction.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0352232,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855204,
     "ast_hash": "fea19598980d6d24c12a4d398c4de4d8",
     "semantic_hash": "fea19598980d6d24c12a4d398c4de4d8"
   },
   "src/LabelPrinter.Agent.Core/Updates/TrustedKeys.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0352492,
-    "ast_hash": "1e594ae9770a230e204534b4918d6610",
-    "semantic_hash": "1e594ae9770a230e204534b4918d6610"
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855211,
+    "ast_hash": "3af0fff3607cbf4f5520e4ab323b3eb2",
+    "semantic_hash": "3af0fff3607cbf4f5520e4ab323b3eb2"
   },
   "src/LabelPrinter.Agent.Core/Updates/UpdateManifest.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0352726,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.185522,
     "ast_hash": "099b7d74b82e5b71d2fdb7ba4cf98ef0",
     "semantic_hash": "099b7d74b82e5b71d2fdb7ba4cf98ef0"
   },
   "src/LabelPrinter.Agent.Core/packages.lock.json": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.0352962,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855235,
     "ast_hash": "9c9aaa57d3a0f644f48d3651f33747fc",
     "semantic_hash": "9c9aaa57d3a0f644f48d3651f33747fc"
   },
   "src/LabelPrinter.Agent/AgentHost.cs": {
-    "mtime": 1797602106.3247962,
-    "seen": 1797602120.035318,
+    "mtime": 1797638653.2707903,
+    "seen": 1797638664.1855242,
     "ast_hash": "313b7e93e8248207d6aa0e3d71de5fb6",
     "semantic_hash": "313b7e93e8248207d6aa0e3d71de5fb6"
   },
   "src/LabelPrinter.Agent/AgentService.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0353417,
+    "mtime": 1797638653.2711382,
+    "seen": 1797638664.1855252,
     "ast_hash": "ef6d189b55b57884cefb2267737e44e8",
     "semantic_hash": "ef6d189b55b57884cefb2267737e44e8"
   },
   "src/LabelPrinter.Agent/HealthReporter.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0353634,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.1855261,
     "ast_hash": "459bbdab5b64c9411e12317da1be0ff4",
     "semantic_hash": "459bbdab5b64c9411e12317da1be0ff4"
   },
   "src/LabelPrinter.Agent/LabelPrinter.Agent.csproj": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0353863,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.185527,
     "ast_hash": "c7a117925628638fa8932ab05e5c820b",
     "semantic_hash": "c7a117925628638fa8932ab05e5c820b"
   },
   "src/LabelPrinter.Agent/Platform.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0354075,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.1855278,
     "ast_hash": "060ed317103879a12a83050ed4e95ae8",
     "semantic_hash": "060ed317103879a12a83050ed4e95ae8"
   },
   "src/LabelPrinter.Agent/ProcessGuardHost.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.03543,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.1855288,
     "ast_hash": "279a9b0238fefd1923c353cba21bb285",
     "semantic_hash": "279a9b0238fefd1923c353cba21bb285"
   },
   "src/LabelPrinter.Agent/Program.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0354517,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.18553,
     "ast_hash": "ffcc2829964f234c01c4df22ca32acc3",
     "semantic_hash": "ffcc2829964f234c01c4df22ca32acc3"
   },
   "src/LabelPrinter.Agent/Redactor.cs": {
-    "mtime": 1797602106.325049,
-    "seen": 1797602120.0354748,
+    "mtime": 1797638653.2711835,
+    "seen": 1797638664.1855307,
     "ast_hash": "2075e6c620d0b4f23a71472717fce056",
     "semantic_hash": "2075e6c620d0b4f23a71472717fce056"
   },
   "src/LabelPrinter.Agent/UiHost.cs": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.035554,
+    "mtime": 1797638653.2721834,
+    "seen": 1797638664.185534,
     "ast_hash": "97aba359e3eb8f979dd9cd52b7ec240e",
     "semantic_hash": "97aba359e3eb8f979dd9cd52b7ec240e"
   },
   "src/LabelPrinter.Agent/UiServer.cs": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.0355778,
+    "mtime": 1797638653.2721834,
+    "seen": 1797638664.1855347,
     "ast_hash": "b951319b368b8180b7a7a3acaa4ae66e",
     "semantic_hash": "b951319b368b8180b7a7a3acaa4ae66e"
   },
   "src/LabelPrinter.Agent/Ui/app.js": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.0355155,
+    "mtime": 1797638653.2717068,
+    "seen": 1797638664.1855326,
     "ast_hash": "bc2597be203f90d9b97aab7cc421c3d5",
     "semantic_hash": "bc2597be203f90d9b97aab7cc421c3d5"
   },
   "src/LabelPrinter.Agent/UpdateRecovery.cs": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.0356014,
+    "mtime": 1797638653.2721834,
+    "seen": 1797638664.1855357,
     "ast_hash": "b7642db2527f87a6cf1c47970b2db3eb",
     "semantic_hash": "b7642db2527f87a6cf1c47970b2db3eb"
   },
   "src/LabelPrinter.Agent/UpdateService.cs": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.035625,
+    "mtime": 1797638653.2721834,
+    "seen": 1797638664.1855369,
     "ast_hash": "14874e5b49bcc3c0434be57c784bf968",
     "semantic_hash": "14874e5b49bcc3c0434be57c784bf968"
   },
   "src/LabelPrinter.Agent/Windows/Native.cs": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.035648,
+    "mtime": 1797638653.2721834,
+    "seen": 1797638664.1855378,
     "ast_hash": "c9b596ff7175e2806599e042230e971a",
     "semantic_hash": "c9b596ff7175e2806599e042230e971a"
   },
   "src/LabelPrinter.Agent/Windows/PagePrinter.cs": {
-    "mtime": 1797602106.3263772,
-    "seen": 1797602120.0356739,
+    "mtime": 1797638653.2726896,
+    "seen": 1797638664.1855388,
     "ast_hash": "2a9550f3409e64e7578cfa77ca526616",
     "semantic_hash": "2a9550f3409e64e7578cfa77ca526616"
   },
   "src/LabelPrinter.Agent/Windows/RawSpooler.cs": {
-    "mtime": 1797602106.3263772,
-    "seen": 1797602120.0357006,
+    "mtime": 1797638653.2726896,
+    "seen": 1797638664.1855397,
     "ast_hash": "bede84b58d583c89f3e6be8abffe51a1",
     "semantic_hash": "bede84b58d583c89f3e6be8abffe51a1"
   },
   "src/LabelPrinter.Agent/packages.lock.json": {
-    "mtime": 1797602106.3263772,
-    "seen": 1797602120.0357254,
+    "mtime": 1797638653.2726896,
+    "seen": 1797638664.185541,
     "ast_hash": "9d0b8c8ce6b90d3644726571881035c9",
     "semantic_hash": "9d0b8c8ce6b90d3644726571881035c9"
   },
   "tests/LabelPrinter.Agent.Core.Tests/DurabilityTests.cs": {
-    "mtime": 1797602106.3268497,
-    "seen": 1797602120.0357475,
+    "mtime": 1797638653.2731638,
+    "seen": 1797638664.1855416,
     "ast_hash": "fea793b46267af1133765fb9eaa9db95",
     "semantic_hash": "fea793b46267af1133765fb9eaa9db95"
   },
   "tests/LabelPrinter.Agent.Core.Tests/ErpSyncTests.cs": {
-    "mtime": 1797602106.3269255,
-    "seen": 1797602120.0357745,
+    "mtime": 1797638653.2732687,
+    "seen": 1797638664.1855428,
     "ast_hash": "a6d465234a6fba825ffacf4b95afdcfc",
     "semantic_hash": "a6d465234a6fba825ffacf4b95afdcfc"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Fakes/Fakes.cs": {
-    "mtime": 1797602106.3269255,
-    "seen": 1797602120.0357993,
+    "mtime": 1797638653.2732687,
+    "seen": 1797638664.1855438,
     "ast_hash": "ce7b0ec8fea7b597a25eb76cf27753d8",
     "semantic_hash": "ce7b0ec8fea7b597a25eb76cf27753d8"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Fakes/MockErp.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0358257,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855447,
     "ast_hash": "64b4620bd60dd6c3198af27b1dcc5c67",
     "semantic_hash": "64b4620bd60dd6c3198af27b1dcc5c67"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Fakes/MockErpHttpServer.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0358517,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855457,
     "ast_hash": "9805153748e724a7d0c7be048f7d3be6",
     "semantic_hash": "9805153748e724a7d0c7be048f7d3be6"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Harness/Harness.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0358768,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855464,
     "ast_hash": "92f766dbca8579f22b480b80dd77b856",
     "semantic_hash": "92f766dbca8579f22b480b80dd77b856"
   },
   "tests/LabelPrinter.Agent.Core.Tests/HttpTransportTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0359023,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855476,
     "ast_hash": "b7acee7cb007da75a1e9b83db8125882",
     "semantic_hash": "b7acee7cb007da75a1e9b83db8125882"
   },
   "tests/LabelPrinter.Agent.Core.Tests/IdentityStabilityTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0359247,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855483,
     "ast_hash": "1caeb8d5d697619185dd2f45b8791c05",
     "semantic_hash": "1caeb8d5d697619185dd2f45b8791c05"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Integration/RealErpTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0359466,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185549,
     "ast_hash": "58c017ab012730b9a7367b117cb16219",
     "semantic_hash": "58c017ab012730b9a7367b117cb16219"
   },
   "tests/LabelPrinter.Agent.Core.Tests/LabelPrinter.Agent.Core.Tests.csproj": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0359719,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.18555,
     "ast_hash": "daca1a3f6648edd5922d2082a7e864e4",
     "semantic_hash": "daca1a3f6648edd5922d2082a7e864e4"
   },
   "tests/LabelPrinter.Agent.Core.Tests/LedgerTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0359964,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855512,
     "ast_hash": "780a15b726cd61fe8b14e85e856bfe96",
     "semantic_hash": "780a15b726cd61fe8b14e85e856bfe96"
   },
   "tests/LabelPrinter.Agent.Core.Tests/ModelTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0360203,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185552,
     "ast_hash": "e4b86d74b1be74401fca6181e5978cd5",
     "semantic_hash": "e4b86d74b1be74401fca6181e5978cd5"
   },
   "tests/LabelPrinter.Agent.Core.Tests/PrintingTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.036043,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185553,
     "ast_hash": "2d0f0087d584b98c0b9b828ccf865359",
     "semantic_hash": "2d0f0087d584b98c0b9b828ccf865359"
   },
   "tests/LabelPrinter.Agent.Core.Tests/QzTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0360653,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.1855543,
     "ast_hash": "7a934cc36b50127a1f9b819288638a98",
     "semantic_hash": "7a934cc36b50127a1f9b819288638a98"
   },
   "tests/LabelPrinter.Agent.Core.Tests/RasterTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0360878,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185555,
     "ast_hash": "a84e3ffa3957f4f95294c8548d196650",
     "semantic_hash": "a84e3ffa3957f4f95294c8548d196650"
   },
   "tests/LabelPrinter.Agent.Core.Tests/ReleaseContractTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0361106,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185556,
     "ast_hash": "6f162dd6b7efbe9bee83ecad50051594",
     "semantic_hash": "6f162dd6b7efbe9bee83ecad50051594"
   },
   "tests/LabelPrinter.Agent.Core.Tests/Rig.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.036134,
+    "mtime": 1797638653.2734497,
+    "seen": 1797638664.185557,
     "ast_hash": "bf4e2bb7f3db361268d116eee6905add",
     "semantic_hash": "bf4e2bb7f3db361268d116eee6905add"
   },
   "tests/LabelPrinter.Agent.Core.Tests/RollbackGuardTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0361578,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185558,
     "ast_hash": "19290ca37beaf219f74cda3718af512c",
     "semantic_hash": "19290ca37beaf219f74cda3718af512c"
   },
   "tests/LabelPrinter.Agent.Core.Tests/RollbackTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0361812,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185559,
     "ast_hash": "0da3b015e73497b4f00c89f382fe1617",
     "semantic_hash": "0da3b015e73497b4f00c89f382fe1617"
   },
   "tests/LabelPrinter.Agent.Core.Tests/SpoolerWatchTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0362039,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.18556,
     "ast_hash": "f8e2171b9614f49b0fcbc04ed0e4a848",
     "semantic_hash": "f8e2171b9614f49b0fcbc04ed0e4a848"
   },
   "tests/LabelPrinter.Agent.Core.Tests/TestEd25519.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0362272,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.1855612,
     "ast_hash": "ee5619459ecaa70890157f241e58ff31",
     "semantic_hash": "ee5619459ecaa70890157f241e58ff31"
   },
   "tests/LabelPrinter.Agent.Core.Tests/UiTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0362494,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.1855621,
     "ast_hash": "b6c115edaddca601b778ed89740e8985",
     "semantic_hash": "b6c115edaddca601b778ed89740e8985"
   },
   "tests/LabelPrinter.Agent.Core.Tests/UpdateHealthReporterTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.036272,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185563,
     "ast_hash": "ee40343733b917ee5d3a6be4a5891232",
     "semantic_hash": "ee40343733b917ee5d3a6be4a5891232"
   },
   "tests/LabelPrinter.Agent.Core.Tests/UpdateTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0362945,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185564,
     "ast_hash": "0212d502a846ca73c954acb03b59cf6f",
     "semantic_hash": "0212d502a846ca73c954acb03b59cf6f"
   },
   "tests/LabelPrinter.Agent.Core.Tests/WindowsSpoolerTests.cs": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0363162,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185565,
     "ast_hash": "ba24a1085320dfe0a61c850322fccccb",
     "semantic_hash": "ba24a1085320dfe0a61c850322fccccb"
   },
   "tests/LabelPrinter.Agent.Core.Tests/packages.lock.json": {
-    "mtime": 1797602106.3270597,
-    "seen": 1797602120.0363388,
+    "mtime": 1797638653.2741835,
+    "seen": 1797638664.185566,
     "ast_hash": "e547310afda8a2977893c48c50cd333f",
     "semantic_hash": "e547310afda8a2977893c48c50cd333f"
   },
   "tools/branding/make-icons.py": {
-    "mtime": 1797602106.3283434,
-    "seen": 1797602120.036361,
+    "mtime": 1797638653.274989,
+    "seen": 1797638664.185567,
     "ast_hash": "a555170d3aab8739bc0f45c84c87f8c9",
     "semantic_hash": "a555170d3aab8739bc0f45c84c87f8c9"
   },
   "tools/release/flow-release.mjs": {
-    "mtime": 1797602106.3283434,
-    "seen": 1797602120.0363855,
+    "mtime": 1797638653.274989,
+    "seen": 1797638664.185568,
     "ast_hash": "3f236648d0dfd52de61070276dbffa59",
     "semantic_hash": "3f236648d0dfd52de61070276dbffa59"
   },
   "tools/test-erp/setup.sh": {
-    "mtime": 1797602106.3284578,
-    "seen": 1797602120.0364091,
+    "mtime": 1797638653.2751722,
+    "seen": 1797638664.185569,
     "ast_hash": "337f580f78cebf66ef28bf343e467f9a",
     "semantic_hash": "337f580f78cebf66ef28bf343e467f9a"
   },
   "tools/test-erp/start.sh": {
-    "mtime": 1797602106.3284578,
-    "seen": 1797602120.036432,
+    "mtime": 1797638653.2751722,
+    "seen": 1797638664.18557,
     "ast_hash": "a76906e4140863f8bb70184502d3902a",
     "semantic_hash": "a76906e4140863f8bb70184502d3902a"
   },
   "tools/update-rollback/make-transaction.py": {
-    "mtime": 1797602106.328529,
-    "seen": 1797602120.036455,
+    "mtime": 1797638653.2752857,
+    "seen": 1797638664.185571,
     "ast_hash": "8f8d7bef3c9020a62f95d5dfad512eda",
     "semantic_hash": "8f8d7bef3c9020a62f95d5dfad512eda"
   },
   "tools/update-rollback/scenario.sh": {
-    "mtime": 1797602106.328529,
-    "seen": 1797602120.036479,
+    "mtime": 1797638653.2752857,
+    "seen": 1797638664.1855721,
     "ast_hash": "78b26c9f60282e4692ae54d84ee59134",
     "semantic_hash": "78b26c9f60282e4692ae54d84ee59134"
   },
   "tools/update/sign-update.cs": {
-    "mtime": 1797602106.328529,
-    "seen": 1797602120.036519,
+    "mtime": 1797638653.2752857,
+    "seen": 1797638664.185573,
     "ast_hash": "07dcb81d9549f2defc8ea7df80a783d4",
     "semantic_hash": "07dcb81d9549f2defc8ea7df80a783d4"
   },
   "tools/windows/Find-InnoSetup.ps1": {
-    "mtime": 1797602106.328529,
-    "seen": 1797602120.0365443,
+    "mtime": 1797638653.2752857,
+    "seen": 1797638664.185574,
     "ast_hash": "297bcf17b043205aed6036c8daaec2c6",
     "semantic_hash": "297bcf17b043205aed6036c8daaec2c6"
   },
   "tools/windows/New-TestPrintQueue.ps1": {
-    "mtime": 1797602106.3286421,
-    "seen": 1797602120.036568,
+    "mtime": 1797638653.2754724,
+    "seen": 1797638664.185575,
     "ast_hash": "3796e865ef9cadf6a955f039cbafe41f",
     "semantic_hash": "3796e865ef9cadf6a955f039cbafe41f"
   },
   "tools/windows/Test-Installer.ps1": {
-    "mtime": 1797602106.3286421,
-    "seen": 1797602120.0365913,
+    "mtime": 1797638653.2754724,
+    "seen": 1797638664.185576,
     "ast_hash": "cba00b4115788f6a797d15d7ad600f9f",
     "semantic_hash": "cba00b4115788f6a797d15d7ad600f9f"
   },
   "tools/windows/update-test/update-rollback-test.cs": {
-    "mtime": 1797602106.3286421,
-    "seen": 1797602120.0366144,
+    "mtime": 1797638653.2754724,
+    "seen": 1797638664.1855767,
     "ast_hash": "2fe8b37d45a5587f39d5815c208676fe",
     "semantic_hash": "2fe8b37d45a5587f39d5815c208676fe"
   },
   "src/LabelPrinter.Agent/Ui/app.css": {
-    "mtime": 1797602106.3255098,
-    "seen": 1797602120.0355139,
+    "mtime": 1797638653.2717068,
+    "seen": 1797638664.1855316,
     "ast_hash": "9bde40ff1517e62d2dc1f9064cba54d6",
     "semantic_hash": "9bde40ff1517e62d2dc1f9064cba54d6",
     "ast_empty": true
