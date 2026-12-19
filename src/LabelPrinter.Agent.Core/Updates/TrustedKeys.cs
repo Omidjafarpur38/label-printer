@@ -30,6 +30,7 @@ public static class TrustedKeys
         // Stable key #1 (created 2026-12-18 on the owner's PC), fingerprint 1d42656bdee72a928ca23c24578c01113d559445fdc100e709fc278eba67dc3e.
         // The private half exists only as the secret RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_STABLE and the owner's offline backup.
         "MCowBQYDK2VwAyEAowU/MEqluDlWiM+FwV77M6NU0xHVZeFEfe6lgucpzPg=",
+        "MCowBQYDK2VwAyEApKl1Akccdt01lAqr/gkl2NZxJVyZNECZwb0Jao3GLlQ=",
     ];
 
     public static IReadOnlyList<byte[]> FlowAnchors(string channel) =>

@@ -406,7 +406,7 @@ public sealed class UpdateTestHookTests
         Check.Equal(TrustedKeys.FlowAnchors(production.Channel).Count, production.Keys.Count, "the anchors are the channel's own");
         Check.Equal("beta", UpdateOptions.ChannelFor("0.3.0-beta.1"), "a prerelease reads the beta channel");
         Check.Equal("stable", UpdateOptions.ChannelFor("1.0.0"), "a release version reads the stable channel");
-        Check.Equal(0, TrustedKeys.FlowAnchors("stable").Count, "stable has no anchor: its updater stays disabled");
+        Check.True(TrustedKeys.FlowAnchors("stable").Count > 0, "stable has a trusted update key");
         Check.True(production.BaseUri.Scheme == Uri.UriSchemeHttps && !production.BaseUri.IsLoopback, "the update source is the fixed HTTPS origin");
     }
 
