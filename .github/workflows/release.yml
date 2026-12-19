@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Prerelease version without the leading v, e.g. 0.1.0-exp.1'
+        description: 'Version without the leading v, e.g. 1.0.0 or 0.3.0-beta.1'
         required: true
 
 permissions:
@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      channel: ${{ steps.v.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,9 +42,10 @@ jobs:
           else
             v="${GITHUB_REF_NAME#v}"
           fi
-          case "$v" in *[!0-9A-Za-z.-]*|'') echo "Invalid version."; exit 1;; esac
-          case "$v" in *-*) ;; *) echo "Only prerelease versions (with a '-suffix') are published by this workflow, unless the version has no '-suffix' and the channel is stable."; exit 1;; esac
+          [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]] || { echo "Invalid version."; exit 1; }
+          case "$v" in *-*) channel=beta ;; *) channel=stable ;; esac
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
   test:
     strategy:
@@ -93,14 +95,18 @@ jobs:
           test "$actual" = "${{ needs.installer.outputs.sha256 }}" || { echo "hash mismatch"; exit 1; }
           test "$size" = "${{ needs.installer.outputs.size }}" || { echo "size mismatch"; exit 1; }
       - name: Write manifest and notes
+        env:
+          CHANNEL: ${{ needs.version.outputs.channel }}
         run: |
           v="${{ needs.version.outputs.version }}"
           notes="docs/releases/$v.md"
           test -f "$notes" || { echo "missing $notes"; exit 1; }
+          download_channel="$CHANNEL"
+          if [ "$CHANNEL" = beta ]; then download_channel=experimental; fi
           cat > dist/release-manifest.json <<JSON
           {
             "version": "$v",
-            "channel": "experimental",
+            "channel": "$download_channel",
             "signed": false,
             "product": "flow-print",
             "platform": "windows-x64",
@@ -138,39 +144,46 @@ jobs:
           notes="$(awk '/^## What is new/{f=1;next} /^## /{f=0} f&&/^- /{print}' "docs/releases/$v.md" | head -3 | sed 's/\*\*//g; s/`//g' | tr '\n' ' ' | cut -c1-380)"
           dotnet run --no-cache tools/update/sign-update.cs -- sign --installer "dist/${{ needs.installer.outputs.installer-name }}" --version "$v" --out dist/update --notes "$notes"
           dotnet run --no-cache tools/update/sign-update.cs -- verify --dir dist/update
-      - name: Sign the flow-release/1 manifest and the installer (Ed25519, channel beta; only when the key is configured)
+      - name: Sign the flow-release/1 manifest and the installer for the selected channel
         env:
+          CHANNEL: ${{ needs.version.outputs.channel }}
           RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA: ${{ secrets.RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA }}
+          RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_STABLE: ${{ secrets.RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_STABLE }}
           # Comma-separated versions the release manager withdraws (repository variable); signed into the manifest.
           REVOKED_VERSIONS: ${{ vars.REVOKED_VERSIONS }}
         run: |
           v="${{ needs.version.outputs.version }}"
-          if [ -z "$RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA" ]; then
-            echo "No flow-release key configured: this release has no contract manifest, so current programs will not offer it."
+          if [ "$CHANNEL" = beta ] && [ -z "$RELEASE_ED25519_PRIVATE_KEY_PEM_FLOWPRINTER_BETA" ]; then
+            echo "No beta signing key configured. This prerelease is manual-download only."
             exit 0
           fi
-          node tools/release/flow-release.mjs build --channel beta --version "$v" --installer "dist/${{ needs.installer.outputs.installer-name }}" --out dist/flow --revoke "${REVOKED_VERSIONS:-}"
+          node tools/release/flow-release.mjs build --channel "$CHANNEL" --version "$v" --installer "dist/${{ needs.installer.outputs.installer-name }}" --out dist/flow --revoke "${REVOKED_VERSIONS:-}"
           # The signing key must be anchored in the program built from this very commit, or installed copies would ignore the release.
           node -e '
             const fs=require("fs"),c=require("crypto");
             const src=fs.readFileSync("src/LabelPrinter.Agent.Core/Updates/TrustedKeys.cs","utf8");
-            const m=/FlowBetaSpkiBase64\s*=\s*\[([^\]]*)\]/.exec(src); if(!m){console.error("anchor list not found");process.exit(1)}
+            const channel=process.env.CHANNEL;
+            const anchor=channel==="stable" ? /FlowStableSpkiBase64\s*=\s*\[([^\]]*)\]/ : /FlowBetaSpkiBase64\s*=\s*\[([^\]]*)\]/;
+            const m=anchor.exec(src); if(!m){console.error("anchor list not found");process.exit(1)}
             const fps=[...m[1].matchAll(/"([^"]+)"/g)].map(x=>c.createHash("sha256").update(Buffer.from(x[1],"base64")).digest("hex"));
-            const id=JSON.parse(fs.readFileSync("dist/flow/flowprinter-beta-manifest.json","utf8")).keyId;
-            if(!fps.includes(id)){console.error("key "+id+" is not anchored in TrustedKeys.FlowBetaSpkiBase64; refusing to publish");process.exit(1)}
+            const id=JSON.parse(fs.readFileSync("dist/flow/flowprinter-"+channel+"-manifest.json","utf8")).keyId;
+            if(!fps.includes(id)){console.error("Signing key is not anchored for "+channel+"; refusing to publish");process.exit(1)}
             console.log("signing key is anchored in the program:",id);'
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
         run: |
           tag="v${{ needs.version.outputs.version }}"
           if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then echo "Release $tag already exists; published artifacts are never replaced."; exit 1; fi
           extra=()
+          flags=()
+          if [ "$CHANNEL" = beta ]; then flags+=(--prerelease); fi
           if [ -f dist/update/agent-update.json ]; then extra+=(dist/update/agent-update.json dist/update/agent-update.sig); fi
           if [ -d dist/flow ]; then extra+=(dist/flow/*); fi
           gh release create "$tag" \
             "dist/${{ needs.installer.outputs.installer-name }}" dist/SHA256SUMS.txt dist/release-manifest.json "${extra[@]}" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Flow Print ${{ needs.version.outputs.version }}" \
-            --notes-file notes.md
+            --notes-file notes.md "${flags[@]}"
 
