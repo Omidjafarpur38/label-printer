@@ -449,8 +449,34 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         var now = clock.GetUtcNow();
         identities.SavePairing(new AgentIdentity(normalized, result.AgentId, identities.InstallId(), name, result.NegotiatedContract, now, now, result.HeartbeatSec, result.ClaimWaitSec, result.TenantName), result.Credential);
         log.Write($"paired with {normalized} as agent {result.AgentId}");
+        ArchiveMismatchedJournal(result.AgentId, normalized);
         Start();
         return new(true, "اتصال برقرار شد.");
+    }
+
+    /// <summary>
+    /// Unpair intentionally keeps journal.lpj for audit/safety. When the operator pairs again and receives a
+    /// different AgentId or ERP origin, move the old valid journal aside so Start() opens a fresh one instead
+    /// of locking the app in JournalProblem. Corrupt or unreadable journals are left untouched so Start() reports them.
+    /// </summary>
+    private void ArchiveMismatchedJournal(Guid newAgentId, string newOrigin)
+    {
+        var path = host.JournalPath;
+        if (!File.Exists(path)) return;
+        JournalCodec.DecodeResult decoded;
+        try { decoded = JournalCodec.Decode(File.ReadAllBytes(path)); }
+        catch (Exception ex) when (ex is JournalCorruptException or IOException or UnauthorizedAccessException) { return; }
+        if (decoded.Entries.Count == 0) return;
+        var header = decoded.Entries[0];
+        if (header.T != JournalEntry.Header) return;
+        if (header.AgentId == newAgentId && string.Equals(header.Origin, newOrigin, StringComparison.Ordinal)) return;
+
+        var stamp = clock.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var baseArchive = $"{path}.archived-{stamp}";
+        var archivePath = baseArchive;
+        for (var n = 2; File.Exists(archivePath); n++) archivePath = $"{baseArchive}-{n}";
+        File.Move(path, archivePath);
+        log.Write($"archived previous journal (agent {header.AgentId}) to {Path.GetFileName(archivePath)} before starting as agent {newAgentId}");
     }
 
     public ActionResult Unpair()

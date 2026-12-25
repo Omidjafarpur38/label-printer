@@ -21,6 +21,7 @@ public sealed class MockErpHttpServer : IDisposable
     public MockErp Erp { get; }
     public string Origin { get; }
     public string Credential { get; } = AgentCredential.Scheme + "_" + new string('k', 22) + "." + new string('s', 43); // synthetic filler
+    public Guid AgentId { get; set; } = Rig.Agent;
     public bool Revoked { get; set; }
     /// <summary>Answers the next N requests with this status (and Retry-After for 429).</summary>
     public (int Count, int Status, int? RetryAfterSec) Force { get; set; }
@@ -101,7 +102,7 @@ public sealed class MockErpHttpServer : IDisposable
             switch (request.HttpMethod, parts)
             {
                 case ("POST", ["pair"]):
-                    Json(ctx, new JsonObject { ["agentId"] = Rig.Agent.ToString("D"), ["credential"] = Credential, ["negotiatedContract"] = "0.1", ["serverTime"] = DateTimeOffset.UtcNow.ToString("O"), ["heartbeatSec"] = 30, ["claimWaitSec"] = 0 });
+                    Json(ctx, new JsonObject { ["agentId"] = AgentId.ToString("D"), ["credential"] = Credential, ["negotiatedContract"] = "0.1", ["serverTime"] = DateTimeOffset.UtcNow.ToString("O"), ["heartbeatSec"] = 30, ["claimWaitSec"] = 0 });
                     break;
                 case ("POST", ["heartbeat"]):
                     Json(ctx, new JsonObject { ["negotiated"] = "0.1", ["serverTime"] = DateTimeOffset.UtcNow.ToString("O"), ["cancelJobIds"] = new JsonArray() });

@@ -349,6 +349,24 @@ public sealed class ControlPanelFlowTests : IDisposable
         Check.True(_b.State()["jobs"]!.AsArray().Count == 0, "no worker, no job list (the journal is not open)");
     }
 
+    [Test] public void UnpairThenRepairWithNewAgentArchivesPreviousJournalAndRuns()
+    {
+        _b.PairAndSelect();
+        var id = _b.Enqueue(8);
+        PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "submitted");
+        Check.True(_b.Post("/api/unpair", new { confirm = true }).Status == 200, "unpaired");
+        Check.True(File.Exists(_b.Host.JournalPath), "journal kept on unpair");
+
+        _b.Erp.AgentId = Guid.Parse("eeeeeeee-0000-4000-8000-000000000002");
+        var repair = _b.Post("/api/pair", new { origin = _b.Erp.Origin, code = "WXYZ-5678", name = "test pc 2" });
+        Check.True(repair.Status == 200, "re-pair: " + repair.Body);
+        PanelBench.WaitFor(() => _b.State()["state"]!.GetValue<string>() == "Running", "worker running after re-pair");
+
+        var archived = Directory.GetFiles(_b.Dir, "journal.lpj.archived-*");
+        Check.Equal(1, archived.Length, "previous journal archived");
+        Check.True(File.Exists(_b.Host.JournalPath), "fresh journal created");
+    }
+
     [Test] public void QuarantineIsShownAndClearingNeedsConfirmation()
     {
         _b.PairAndSelect();
