@@ -2779,17 +2779,6 @@
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "MockErp",
-      "target": "IErpClient",
-      "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/Fakes/MockErp.cs",
-        "src/LabelPrinter.Agent.Core/Erp/IErpClient.cs"
-      ],
-      "confidence": "EXTRACTED",
-      "relation": "implements",
-      "why": "connects across different repos/directories; bridges separate communities"
-    },
-    {
       "source": "ServerJob",
       "target": "JobEnvelope",
       "source_files": [
@@ -2801,22 +2790,33 @@
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "Signer",
-      "target": "IQzSigner",
+      "source": "HttpBench",
+      "target": "AgentCredential",
       "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/QzTests.cs",
-        "src/LabelPrinter.Agent.Core/Printing/QzClient.cs"
+        "tests/LabelPrinter.Agent.Core.Tests/HttpTransportTests.cs",
+        "src/LabelPrinter.Agent.Core/Contracts/ErpWire.cs"
       ],
       "confidence": "EXTRACTED",
-      "relation": "implements",
+      "relation": "references",
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "FakeGuardHost",
-      "target": "HealthReport",
+      "source": "HealthEvaluationTests",
+      "target": "UpdateTransaction",
       "source_files": [
         "tests/LabelPrinter.Agent.Core.Tests/RollbackTests.cs",
-        "src/LabelPrinter.Agent.Core/Updates/Rollback/UpdateHealth.cs"
+        "src/LabelPrinter.Agent.Core/Updates/Rollback/UpdateTransaction.cs"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "references",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "Snap",
+      "target": "JobState",
+      "source_files": [
+        "tools/windows/update-test/update-rollback-test.cs",
+        "src/LabelPrinter.Agent.Core/Jobs/JobModel.cs"
       ],
       "confidence": "EXTRACTED",
       "relation": "references",
