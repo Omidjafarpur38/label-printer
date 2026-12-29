@@ -58,6 +58,25 @@ public sealed class ClaimAndAcceptanceTests
 {
     private readonly Bench _b = new();
 
+    [Test] public void PausedCancellationKeepsHistoryAndAllowsNextJob()
+    {
+        var b = new Bench();
+        var paused = true;
+        var sync = new ErpSync(b.R.Ledger, b.Erp, b.R.Spooler, b.R.Clock) { HoldSubmit = _ => paused };
+        var first = b.Enqueue();
+        sync.RunCycle();
+        Check.Equal(JobState.Accepted, b.Local(first), "visible while paused");
+        Check.True(b.R.Ledger.Cancel(first), "cancel before handoff");
+        paused = false;
+        var next = b.Enqueue(2);
+        sync.RunCycle();
+        Check.Equal("cancelled", b.Server(first), "ERP cancellation");
+        Check.Equal(JobState.SubmittedToSpooler, b.Local(next), "next job can print");
+        b.Restart();
+        Check.Equal(JobState.Cancelled, b.Local(first), "history survives restart");
+        Check.Equal(1, b.FakeSubmissions, "only new job submitted");
+    }
+
     [Test] public void ClaimAcceptSubmitReportConfirm()
     {
         var id = _b.Enqueue();

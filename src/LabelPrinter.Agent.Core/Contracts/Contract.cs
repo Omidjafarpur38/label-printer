@@ -112,7 +112,8 @@ public sealed record JobEnvelope(
     string CorrelationId,
     Guid? ReprintOf,
     int DeliveryAttempt,
-    DateTimeOffset LeaseUntil);
+    DateTimeOffset LeaseUntil,
+    string? OperatorName = null);
 
 [ContractModel(ContractStatus.VerifiedAgainstErpSource, "print.service.ts reconcile()")]
 public enum ReconcileAction

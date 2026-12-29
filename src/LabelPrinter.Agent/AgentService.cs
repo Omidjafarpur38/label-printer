@@ -267,8 +267,9 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             if (features != PrintFeatures.Off) log.Write($"print features: richFormats={features.RichFormats} adapter={features.RichAdapter} remoteCommands={features.RemoteCommands}");
             var sync = new ErpSync(ledger, http, submitting, clock)
             {
-                Admit = settings.Refuse, Hold = () => _paused,
-                HoldSubmit = id => _availability is { } a && a != PrinterAvailability.Ready || IsHeld(id),
+                Admit = settings.Refuse,
+                // Paused jobs stay visible and cancellable locally until resumed or expired.
+                HoldSubmit = id => _paused || _availability is { } a && a != PrinterAvailability.Ready || IsHeld(id),
             };
             var runner = new AgentRunner(ledger, http, sync, identities, identity, clock, log.Write);
             if (ledger.QuarantineReason is { } reason) log.Write($"QUARANTINED ({reason}): nothing will be submitted until the quarantine is cleared");
@@ -384,7 +385,8 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
         if (cancelled > 0) parts.Add($"{cancelled} کار لغو شد و چیزی چاپ نشد");
         if (asked > 0) parts.Add($"برای {asked} کار در صف ویندوز درخواست حذف داده شد (تا ویندوز تأیید نکند قطعی نیست)");
         if (left > 0) parts.Add($"{left} کار همین حالا در حال چاپ بود و لغو نشد");
-        return new(true, parts.Count == 0 ? "صف خالی است." : string.Join("؛ ", parts) + ".");
+        if (!onlyHeld && _paused && left == 0) parts.Add(SetPaused(false).Message);
+        return new(left == 0, parts.Count == 0 ? "صف خالی است." : string.Join("؛ ", parts) + ".");
     }
 
     public ActionResult SetPrintHeldWhenOnline(bool on)

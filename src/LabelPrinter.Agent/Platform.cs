@@ -143,7 +143,7 @@ internal sealed class WindowsPlatform : IPlatform
         psi.ArgumentList.Add("--disable-translate");
         psi.ArgumentList.Add("--disable-infobars");
         psi.ArgumentList.Add("--disable-extensions");
-        psi.ArgumentList.Add("--start-maximized");
+        psi.ArgumentList.Add("--window-size=800,600");
         Process.Start(psi);
     }
 

@@ -239,19 +239,33 @@ public sealed class ControlPanelFlowTests : IDisposable
         Check.Equal("fake-1", job["spoolerJobRef"]!.GetValue<string>(), "spooler reference shown");
     }
 
-    [Test] public void PauseStopsClaimingAndSubmittingAndResumeContinues()
+    [Test] public void PauseKeepsNewJobsVisibleWithoutSubmittingAndResumeContinues()
     {
         _b.PairAndSelect();
         Check.True(_b.Post("/api/pause", new { paused = true }).Status == 200, "pause");
         Check.True(_b.State()["paused"]!.GetValue<bool>(), "state shows paused");
         var id = _b.Enqueue(2);
-        Thread.Sleep(3000);
+        PanelBench.WaitFor(() => _b.JobState(id) == "accepted_by_agent", "visible in paused queue");
         Check.Equal(0, _b.Platform.Spooler.Submissions.Count, "nothing submitted while paused");
-        Check.Equal("queued", _b.Erp.Erp.Job(id).State, "the ERP still holds it: nothing was claimed");
+        PanelBench.WaitFor(() => _b.Erp.Erp.Job(id).State == "accepted_by_agent", "accepted without sending to Windows");
 
         _b.Post("/api/pause", new { paused = false });
         PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "continues after resume");
         Check.Equal(1, _b.Platform.Spooler.Submissions.Count, "exactly one submission");
+    }
+
+    [Test] public void ClearPausedQueueRetainsCancelledRowAndResumes()
+    {
+        _b.PairAndSelect();
+        _b.Post("/api/pause", new { paused = true });
+        var id = _b.Enqueue(7);
+        PanelBench.WaitFor(() => _b.JobState(id) == "accepted_by_agent", "job visible");
+        _b.Post("/api/queue/clear", new { confirm = true, onlyHeld = false });
+        Check.Equal("cancelled", _b.JobState(id), "still in history");
+        Check.True(!_b.Service.Paused, "ready for new jobs");
+        var next = _b.Enqueue(8);
+        PanelBench.WaitFor(() => _b.JobState(next) == "submitted_to_spooler", "new job submitted");
+        Check.Equal(1, _b.Platform.Spooler.Submissions.Count, "no resubmission");
     }
 
     [Test] public void PauseSurvivesARestartOfTheWorker()

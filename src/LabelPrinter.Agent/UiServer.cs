@@ -287,6 +287,7 @@ internal sealed class UiServer : IDisposable
                 id = j.Key.JobId,
                 state = JobStateMachine.WireName(j.State),
                 kind = j.Envelope.Kind,
+                operatorName = j.Envelope.OperatorName,
                 copies = j.Envelope.Copies,
                 // The label the job was designed for in Flow Studio (null fields: not sent by the ERP).
                 media = new { widthMm = j.Envelope.Output.MediaWidthMm, heightMm = j.Envelope.Output.MediaHeightMm, gapMm = j.Envelope.Output.GapMm },

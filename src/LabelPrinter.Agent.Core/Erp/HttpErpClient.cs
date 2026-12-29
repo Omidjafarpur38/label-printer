@@ -268,7 +268,9 @@ public sealed class HttpErpClient : IErpClient, IDisposable
             CorrelationId: Str(e, "correlationId"),
             ReprintOf: e.TryGetProperty("reprintOf", out var rp) && rp.ValueKind == JsonValueKind.String ? Id(e, "reprintOf") : null,
             DeliveryAttempt: Int(e, "deliveryAttempt"),
-            LeaseUntil: Time(e, "leaseUntil"));
+            LeaseUntil: Time(e, "leaseUntil"),
+            OperatorName: e.TryGetProperty("operatorName", out var name) && name.ValueKind == JsonValueKind.String
+                && name.GetString() is { Length: > 0 and <= 120 } value ? value.Trim() : null);
     }
 
     private JsonArray Contracts() => new([.. ContractInfo.Supported.Select(v => (JsonNode)JsonValue.Create(v)!)]);

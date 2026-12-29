@@ -11,11 +11,8 @@
 </head>
 <body>
 <header class="top">
-  <picture class="logo">
-    <source srcset="/logo-dark.png" media="(prefers-color-scheme: dark)">
-    <img src="/logo-light.png" alt="فلو پرینت" width="40" height="40">
-  </picture>
-  <div class="brandbox"><h1>فلو پرینت <span class="brand">Flow Print</span></h1><span id="version" class="muted small"></span></div>
+  <img class="logo" src="/icon.png" alt="" width="28" height="28">
+  <div class="brandbox"><h1 dir="ltr">Flow Print</h1><span id="version" class="muted small"></span></div>
   <span id="org" class="org" title="مجموعه‌ای که این کامپیوتر به آن وصل است" hidden><span class="dot"></span><span id="org-name"></span></span>
   <div class="when" aria-label="تاریخ و ساعت"><span id="today"></span><b id="clock" dir="ltr"></b></div>
 </header>
@@ -28,10 +25,11 @@
   <section id="toast" class="toast" role="status" aria-live="polite" hidden></section>
 
   <nav class="tabs" role="tablist" aria-label="بخش‌های برنامه">
-    <button class="tab" role="tab" id="tab-connect" data-tab="connect" aria-controls="panel-connect">اتصال <span class="tick" id="tick-connect" hidden>✓</span></button>
-    <button class="tab" role="tab" id="tab-printer" data-tab="printer" aria-controls="panel-printer">چاپگر <span class="tick" id="tick-printer" hidden>✓</span></button>
-    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control">کارها <span class="count" id="tab-count" hidden></span></button>
-    <button class="tab" role="tab" id="tab-guide" data-tab="guide" aria-controls="panel-guide">راهنما</button>
+    <button class="tab" role="tab" id="tab-control" data-tab="control" aria-controls="panel-control"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3H20V21H4ZM4 9H20M4 15H20M10 9V21"/></svg>گزارش چاپ <span class="count" id="tab-count" hidden></span></button>
+    <button class="tab" role="tab" id="tab-printer" data-tab="printer" aria-controls="panel-printer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9V3H18V9M6 17H2V9H22V17H18M6 14H18V21H6ZM18 12h1"/></svg>چاپگر</button>
+    <button class="tab" role="tab" id="tab-connect" data-tab="connect" aria-controls="panel-connect"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0ZM12 18v4"/></svg>اتصال</button>
+    <button class="tab" role="tab" id="tab-guide" data-tab="guide" aria-controls="panel-guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 2M12 17h.1"/></svg>راهنما</button>
+    <button class="tab" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7ZM13 14h4v6h-4Z"/></svg>تنظیمات</button>
   </nav>
 
   <div class="panel" role="tabpanel" id="panel-connect" aria-labelledby="tab-connect">
@@ -121,22 +119,27 @@
   </section>
 
   <section class="card" id="card-jobs">
-    <h2>کارهای چاپ <span id="outbox" class="muted small"></span></h2>
-    <div class="stats" id="stats" aria-live="polite">
-      <div class="stat"><b id="st-wait">۰</b><span>در انتظار</span></div>
-      <div class="stat"><b id="st-queue">۰</b><span>در صف ویندوز</span></div>
-      <div class="stat ok"><b id="st-done">۰</b><span>چاپ‌شده</span></div>
-      <div class="stat bad"><b id="st-bad">۰</b><span>ناموفق / نامعلوم</span></div>
+    <h2>گزارش چاپ <span id="outbox" class="muted small"></span><bdi id="report-device"></bdi></h2>
+    <div class="filters">
+      <input id="search" type="search" placeholder="جستجوی نام، کاربر یا شماره کار" aria-label="جستجوی گزارش">
+      <select id="period" aria-label="بازه زمانی"><option value="all">همه روزها</option><option value="today">امروز</option><option value="week">۷ روز اخیر</option></select>
+      <select id="status-filter" aria-label="وضعیت"><option value="">همه وضعیت‌ها</option></select>
+      <button class="btn secondary" id="reload" aria-label="تازه‌سازی">↻</button>
     </div>
-    <ul class="jobs" id="jobs" aria-label="کارهای جاری"></ul>
-    <p id="no-jobs" class="muted empty">کار جاری‌ای نیست.</p>
-    <details class="history" id="history-box">
-      <summary>سابقه (<span id="history-count">۰</span>)</summary>
-      <ul class="jobs" id="history" aria-label="سابقه‌ی کارها"></ul>
-    </details>
-    <p class="muted small">«در صف ویندوز» یعنی ویندوز کار را گرفته؛ «چاپ‌شده» یعنی ویندوز پایان چاپ را گزارش داده. کار «نامعلوم» هرگز خودکار دوباره چاپ نمی‌شود.</p>
+    <div class="report-scroll">
+      <table class="report"><thead><tr><th>شماره</th><th>عنوان کار</th><th>کاربر</th><th>زمان</th><th>تعداد</th><th>وضعیت</th><th aria-label="عملیات"></th></tr></thead>
+      <tbody id="jobs"></tbody></table>
+      <p id="no-jobs" class="muted empty">گزارشی برای نمایش وجود ندارد.</p>
+    </div>
+    <div class="report-bottom"><span class="muted" id="summary"></span>
+  <button id="btn-pause" class="btn small secondary" type="button">توقف</button>
+  <button id="btn-clear" class="btn small secondary" type="button" title="کارهای منتظر لغو می‌شوند و برای کارهای صف ویندوز درخواست حذف داده می‌شود">لغو چاپ‌های صف</button>
+    </div>
   </section>
 
+  </div>
+
+  <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
   <section class="card" id="card-control">
     <h2>تنظیمات</h2>
     <div class="settings">
@@ -151,7 +154,7 @@
   </section>
 
   <details class="card events">
-    <summary>رویدادها <span class="muted small">(تغییر چاپگر، خاموش/روشن شدن، لغو و پاک کردن صف)</span></summary>
+    <summary>رویدادها <span class="muted small">(تغییر چاپگر، خاموش/روشن شدن، لغو و لغو چاپ‌های صف)</span></summary>
     <pre id="log" dir="ltr"></pre>
   </details>
   </div>
@@ -204,14 +207,14 @@
 
     <h3>کنترل سریع (نوار پایین)</h3>
     <ul>
-      <li><b>توقف / ادامه:</b> کار تازه گرفته یا چاپ نمی‌شود تا «ادامه» را بزنید (مثلاً هنگام عوض کردن رول).</li>
+      <li><b>توقف / ادامه:</b> کار تازه در فهرست می‌ماند و تا انتخاب «ادامه» یا پایان اعتبار به چاپگر ارسال نمی‌شود (مثلاً هنگام عوض کردن رول).</li>
       <li><b>در صف:</b> تعداد کارهایی که هنوز چاپ‌شده یا بسته نشده‌اند.</li>
-      <li><b>پاک کردن صف:</b> کارهای منتظر لغو می‌شوند (چیزی چاپ نمی‌شود) و برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.</li>
+      <li><b>لغو چاپ‌های صف:</b> کارهای منتظر لغو می‌شوند (چیزی چاپ نمی‌شود) و برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.</li>
     </ul>
     <h3>اگر درست چاپ نشد</h3>
     <table class="trouble">
       <tr><th>نشانه</th><th>علت و راه</th></tr>
-      <tr><td>نوار پایین «چاپگر خاموش است»</td><td>چاپگر را روشن و کابل USB را وصل کنید. کارهای رسیده به ویندوز فرستاده نمی‌شوند و در تب «کارها» با دو دکمه می‌مانند: «چاپ شود» یا «پاک کردن این فهرست».</td></tr>
+      <tr><td>نوار پایین «چاپگر خاموش است»</td><td>چاپگر را روشن و کابل USB را وصل کنید. کارهای رسیده به ویندوز فرستاده نمی‌شوند و در تب «گزارش چاپ» با دو دکمه می‌مانند: «چاپ شود» یا «پاک کردن این فهرست».</td></tr>
       <tr><td>چاپ‌ها روی هم افتاده یا وسط لیبل شروع شده</td><td>اندازه‌ی فرم با لیبل داخل چاپگر یکی نیست. لیبل را با خط‌کش اندازه بگیرید، همان را ذخیره و «کالیبره کاغذ» را بزنید.</td></tr>
       <tr><td>متن از کادر بیرون زده (لیبل باریک)</td><td>طرح فلو استودیو را برای همان عرض بسازید؛ چاپ آزمایشی خودش قلم کوچک‌تر را برای لیبل باریک انتخاب می‌کند.</td></tr>
       <tr><td>چراغ قرمز چشمک می‌زند، کاغذ نیمه بیرون است</td><td>چاپگر فاصله‌ی بین لیبل‌ها را پیدا نکرده یا اندازه با لیبل نمی‌خواند. اندازه و فاصله را با خط‌کش درست کنید، ذخیره کنید و «کالیبره کاغذ» بزنید. اگر نشد، چاپگر را خاموش کنید و با دکمه‌ی FEED نگه‌داشته روشن کنید (کالیبره‌ی خود چاپگر).</td></tr>
@@ -246,8 +249,6 @@
   <span id="pill" class="pill">…</span>
   <span id="printer-pill" class="pill" hidden></span>
   <span class="bar-q">در صف: <b id="bar-queue">۰</b></span>
-  <button id="btn-pause" class="btn small secondary" type="button">توقف</button>
-  <button id="btn-clear" class="btn small secondary" type="button" title="کارهای منتظر لغو می‌شوند و برای کارهای صف ویندوز درخواست حذف داده می‌شود">پاک کردن صف</button>
   <span class="grow"></span>
   <button id="btn-quit" class="btn small ghost" type="button" title="بستن کامل برنامه">خروج</button>
 </footer>

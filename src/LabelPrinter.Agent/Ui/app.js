@@ -101,7 +101,6 @@ function render(s) {
   else if (!s.erpReachable) { banner = 'اتصال به سرور برقرار نیست؛ کارهای جدید نمی‌رسند. برنامه خودش دوباره تلاش می‌کند.'; bk = 'warn'; }
   showBanner(banner, bk);
 
-  $('tick-connect').hidden = !s.paired; $('tick-printer').hidden = !s.printer;
   // Organisation: the name the server gave at pairing (when it sends one), else the server's address.
   const org = s.paired ? (s.paired.tenant || ('فلو پوشاک' + (s.paired.host ? ' — ' + s.paired.host : ''))) : '';
   $('org').hidden = !s.paired; $('org-name').textContent = org; $('org').classList.toggle('off', !s.erpReachable);
@@ -141,9 +140,9 @@ function render(s) {
   $('card-printer').querySelector('h2').lastChild.textContent = ' چاپگر' + (s.printer ? ' — ' + s.printer.queue : ' (انتخاب نشده)');
 
   const pb = $('btn-pause');
-  pb.textContent = s.paused ? '▶ ادامه' : '⏸ توقف';
+  pb.textContent = s.paused ? '▷ ادامه' : 'Ⅱ توقف صف';
   pb.className = 'btn small' + (s.paused ? '' : ' secondary');
-  pb.title = s.paused ? 'کارهای گرفته‌شده می‌مانند و با «ادامه» ارسال می‌شوند' : 'موقتاً کار تازه گرفته یا چاپ نشود (مثلاً هنگام عوض کردن رول)';
+  pb.title = s.paused ? 'کارهای گرفته‌شده می‌مانند و با «ادامه» ارسال می‌شوند' : 'کارهای تازه در فهرست می‌مانند و به چاپگر ارسال نمی‌شوند';
   if (document.activeElement !== $('in-autostart')) $('in-autostart').checked = !!s.autostart;
   if (document.activeElement !== $('in-autoupdate')) $('in-autoupdate').checked = !!s.autoUpdate;
   if (document.activeElement !== $('in-held-policy')) $('in-held-policy').checked = !!s.heldPolicy;
@@ -173,16 +172,72 @@ function renderUpdate(u) {
   line.textContent = (lines[u.status] || '') + (u.checkedAt && u.status !== 'Disabled' ? ' — آخرین بررسی: ' + fmt(u.checkedAt) : '');
   $('btn-up-check').disabled = u.status === 'Disabled' || u.status === 'Checking' || busy;
 }
-const DONE = new Set(['confirmed_completed']);
-const WAIT = new Set(['accepted_by_agent', 'submitting']);
-const BAD = new Set(['failed', 'cancelled', 'unknown']);
 const fa = (n) => Number(n).toLocaleString('fa-IR');
+const states = {
+  accepted_by_agent: 'در انتظار', submitting: 'در حال ارسال', submitted_to_spooler: 'در صف ویندوز',
+  confirmed_completed: 'چاپ‌شده', failed: 'ناموفق', unknown: 'نامعلوم', cancelled: 'لغوشده',
+};
+for (const [key, label] of Object.entries(states)) $('status-filter').add(new Option(label, key));
+let expanded = null, lastTable = '';
+for (const id of ['search', 'period', 'status-filter']) $(id).addEventListener('input', () => renderTable(current?.jobs || []));
+$('reload').addEventListener('click', refresh);
+
+function renderTable(jobs) {
+  const q = $('search').value.trim().toLowerCase(), status = $('status-filter').value;
+  const period = $('period').value, start = new Date();
+  start.setHours(0, 0, 0, 0);
+  if (period === 'week') start.setDate(start.getDate() - 6);
+  const key = JSON.stringify([q, status, period, start, expanded, jobs]);
+  if (lastTable === key) return;
+  const body = document.createDocumentFragment();
+  let count = 0, printed = 0, failed = 0;
+  for (const j of jobs) {
+    const title = (j.reprint ? 'چاپ مجدد · ' : '') + ({ test: 'چاپ آزمایشی', label: 'لیبل' }[j.kind] || j.kind || 'چاپ');
+    const date = new Date(j.createdAt);
+    if ((status && status !== j.state) || (period !== 'all' && date < start)
+      || ![title, j.operatorName, j.id, j.spoolerJobRef].join(' ').toLowerCase().includes(q)) continue;
+    count++;
+    if (j.state === 'confirmed_completed') printed++;
+    if (j.state === 'failed') failed++;
+    const row = document.createElement('tr');
+    const cell = (value) => { const c = row.insertCell(); c.textContent = value; return c; };
+    cell(j.id.slice(0, 8)).dir = 'ltr';
+    cell(title);
+    cell(j.operatorName || '—').dir = 'auto';
+    cell(date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })).title = fmt(j.createdAt);
+    cell(fa(j.copies));
+    const state = cell(j.cancelRequested && ACTIVE.has(j.state) ? 'درخواست لغو' : j.held ? 'نگه‌داشته' : states[j.state] || j.state);
+    state.className = 'result ' + j.state;
+    state.title = JOB_STATE[j.state]?.[0] || '';
+    const more = button('•••', 'more', () => {
+      expanded = expanded === j.id ? null : j.id;
+      renderTable(current.jobs);
+      document.getElementById('more-' + j.id)?.focus({ preventScroll: true });
+    });
+    more.id = 'more-' + j.id;
+    more.setAttribute('aria-label', 'جزئیات و عملیات ' + j.id.slice(0, 8));
+    more.setAttribute('aria-expanded', String(expanded === j.id));
+    cell('').append(more);
+    body.append(row);
+    if (expanded === j.id) {
+      const detail = document.createElement('tr'), info = detail.insertCell();
+      info.colSpan = 7;
+      info.append(jobItem(j));
+      body.append(detail);
+    }
+  }
+  $('jobs').replaceChildren(body);
+  $('summary').textContent = fa(count) + ' کار  ·  ' + fa(printed) + ' چاپ‌شده  ·  ' + fa(failed) + ' ناموفق';
+  $('no-jobs').hidden = count > 0;
+  lastTable = key;
+}
+
 function renderJobs(jobs) {
-  const active = jobs.filter((j) => ACTIVE.has(j.state)), done = jobs.filter((j) => !ACTIVE.has(j.state));
+  const active = jobs.filter((j) => ACTIVE.has(j.state));
   const held = active.filter((j) => j.held);
   $('bar-queue').textContent = fa(active.length);
   $('tab-count').hidden = held.length === 0; $('tab-count').textContent = fa(held.length);
-  $('btn-clear').disabled = active.length === 0;
+  $('btn-clear').disabled = !current.paused && active.length === 0;
   const card = $('held-card');
   card.hidden = held.length === 0;
   if (held.length) {
@@ -193,17 +248,11 @@ function renderJobs(jobs) {
     if (held.length > heldSeen) showTab('control');
   }
   heldSeen = held.length;
-  $('no-jobs').hidden = active.length > 0;
-  $('history-count').textContent = fa(done.length);
-  $('st-wait').textContent = fa(jobs.filter((j) => WAIT.has(j.state)).length);
-  $('st-queue').textContent = fa(jobs.filter((j) => j.state === 'submitted_to_spooler').length);
-  $('st-done').textContent = fa(jobs.filter((j) => DONE.has(j.state)).length);
-  $('st-bad').textContent = fa(jobs.filter((j) => BAD.has(j.state)).length);
-  $('jobs').replaceChildren(...active.map(jobItem));
-  $('history').replaceChildren(...done.map(jobItem));
+  $('report-device').textContent = current.printer?.queue || '';
+  renderTable(jobs);
 }
 function jobItem(j) {
-    const li = document.createElement('li'); li.className = 'job';
+    const li = document.createElement('div'); li.className = 'job';
     const head = document.createElement('div'); head.className = 'head';
     const [text, cls] = JOB_STATE[j.state] || [j.state, ''];
     const st = document.createElement('span'); st.className = 'state ' + cls; st.textContent = text; head.appendChild(st);
@@ -282,6 +331,7 @@ function updatePreview() {
     sheet.style.width = '100%'; sheet.style.height = '100%';
     sheet.textContent = paper.toUpperCase();
     box.replaceChildren(sheet);
+    $('paper-size').dir = 'ltr';
     $('paper-size').textContent = `${w} × ${h} mm ${paper.toUpperCase()}`;
     return;
   }
@@ -318,7 +368,7 @@ function updatePreview() {
         const hg = document.createElement('div');
         hg.className = 'h-gap';
         hg.style.width = Math.max(gxPx, 6) + 'px';
-        if (r === 0) hg.title = `فاصله افقی ${mm(gapX)}mm`;
+        if (r === 0 && c === 1) hg.textContent = '↔ ' + mm(gapX) + ' mm';
         rowEl.appendChild(hg);
       }
       const st = document.createElement('div');
@@ -335,7 +385,12 @@ function updatePreview() {
     frag.appendChild(rowEl);
   }
   box.replaceChildren(frag);
-  $('paper-size').textContent = (cols > 1 ? `${singleW}×${singleH} ×${cols} = ${totalW}mm · افقی ${gapX}mm` : `${singleW} × ${singleH} mm`) + (continuous ? ' · پیوسته' : ` · عمودی ${gapY}mm`);
+  const size = document.createElement('bdi');
+  size.dir = 'ltr';
+  size.textContent = cols > 1 ? `${singleW}×${singleH} ×${cols} = ${totalW} mm` : `${singleW} × ${singleH} mm`;
+  const gaps = (cols > 1 ? 'افقی ' + mm(gapX) + ' · ' : '') + (continuous ? 'پیوسته' : 'عمودی ' + mm(gapY)) + (!continuous || cols > 1 ? ' میلی‌متر' : '');
+  $('paper-size').dir = 'rtl';
+  $('paper-size').replaceChildren(size, document.createElement('br'), gaps);
 }
 for (const id of ['in-width', 'in-height', 'in-gap', 'in-gapx']) $(id).addEventListener('input', updatePreview);
 for (const id of ['in-paper', 'in-media', 'in-source', 'in-columns']) $(id).addEventListener('change', updatePreview);
@@ -418,7 +473,7 @@ $('btn-up-install').addEventListener('click', async () => {
 });
 $('btn-pause').addEventListener('click', () => act(api('/api/pause', { paused: !(current && current.paused) })));
 $('btn-clear').addEventListener('click', () => {
-  if (confirm('صف پاک شود؟\nکارهای منتظر لغو می‌شوند و چیزی از آن‌ها چاپ نمی‌شود. برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.'))
+  if (confirm('چاپ‌های صف لغو شوند؟ سابقه می‌ماند و پس از لغو کارهای منتظر، توقف فلو برداشته می‌شود.\nکارهای منتظر لغو می‌شوند و چیزی از آن‌ها چاپ نمی‌شود. برای کارهای داخل صف ویندوز درخواست حذف داده می‌شود. هیچ کاری خودکار دوباره چاپ نمی‌شود.'))
     act(api('/api/queue/clear', { confirm: true, onlyHeld: false }));
 });
 $('btn-held-print').addEventListener('click', () => act(api('/api/held/release', {})));
