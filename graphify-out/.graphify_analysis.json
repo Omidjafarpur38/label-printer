@@ -2739,37 +2739,37 @@
       "degree": 36
     },
     {
-      "id": "tests_labelprinter_agent_core_tests_rig_labelprinter_agent_core_tests_rig",
-      "label": "Rig",
+      "id": "tests_labelprinter_agent_core_tests_fakes_mockerphttpserver_labelprinter_agent_core_tests_fakes_mockerphttpserver",
+      "label": "MockErpHttpServer",
       "degree": 35
     },
     {
-      "id": "tests_labelprinter_agent_core_tests_fakes_mockerphttpserver_labelprinter_agent_core_tests_fakes_mockerphttpserver",
-      "label": "MockErpHttpServer",
+      "id": "tests_labelprinter_agent_core_tests_rig_labelprinter_agent_core_tests_rig",
+      "label": "Rig",
       "degree": 35
     }
   ],
   "surprises": [
     {
-      "source": "Rig",
-      "target": "JobLedger",
+      "source": "Bench",
+      "target": "ErpSync",
       "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/Rig.cs",
-        "src/LabelPrinter.Agent.Core/JobLedger.cs"
+        "tests/LabelPrinter.Agent.Core.Tests/ErpSyncTests.cs",
+        "src/LabelPrinter.Agent.Core/Erp/ErpSync.cs"
       ],
       "confidence": "EXTRACTED",
       "relation": "references",
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "Rig",
-      "target": "RecoveryReport",
+      "source": "MockErp",
+      "target": "IErpClient",
       "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/Rig.cs",
-        "src/LabelPrinter.Agent.Core/JobLedger.cs"
+        "tests/LabelPrinter.Agent.Core.Tests/Fakes/MockErp.cs",
+        "src/LabelPrinter.Agent.Core/Erp/IErpClient.cs"
       ],
       "confidence": "EXTRACTED",
-      "relation": "references",
+      "relation": "implements",
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
@@ -2784,22 +2784,22 @@
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "ModelValidationTests",
-      "target": "JobEnvelope",
+      "source": "Plain",
+      "target": "ISecretProtector",
       "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/ModelTests.cs",
-        "src/LabelPrinter.Agent.Core/Contracts/Contract.cs"
+        "tests/LabelPrinter.Agent.Core.Tests/HttpTransportTests.cs",
+        "src/LabelPrinter.Agent.Core/Runtime/IdentityStore.cs"
       ],
       "confidence": "EXTRACTED",
-      "relation": "references",
+      "relation": "implements",
       "why": "connects across different repos/directories; bridges separate communities"
     },
     {
-      "source": "Bench",
-      "target": "ErpSync",
+      "source": "HttpBench",
+      "target": "HttpErpClient",
       "source_files": [
-        "tests/LabelPrinter.Agent.Core.Tests/ErpSyncTests.cs",
-        "src/LabelPrinter.Agent.Core/Erp/ErpSync.cs"
+        "tests/LabelPrinter.Agent.Core.Tests/HttpTransportTests.cs",
+        "src/LabelPrinter.Agent.Core/Erp/HttpErpClient.cs"
       ],
       "confidence": "EXTRACTED",
       "relation": "references",
