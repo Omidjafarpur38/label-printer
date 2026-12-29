@@ -139,7 +139,7 @@ internal sealed class WindowsPlatform : IPlatform
         psi.ArgumentList.Add("--user-data-dir=" + profileDir);
         psi.ArgumentList.Add("--no-first-run");
         psi.ArgumentList.Add("--no-default-browser-check");
-        psi.ArgumentList.Add("--window-size=1060,780");
+        psi.ArgumentList.Add("--start-maximized");
         Process.Start(psi);
     }
 

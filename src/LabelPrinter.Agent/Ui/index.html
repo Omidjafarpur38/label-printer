@@ -73,9 +73,13 @@
             <p id="detect-note" class="hint" aria-live="polite"></p>
             <div class="row four">
               <label>نوع رول <select id="in-media"><option value="gap">با فاصله</option><option value="continuous">پیوسته</option></select></label>
-              <label>عرض (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="50" required></label>
+              <label>عرض هر برچسب (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="51" required></label>
               <label>ارتفاع (mm) <input id="in-height" type="number" min="5" max="1000" step="0.1" value="30" required></label>
-              <label id="gap-field">فاصله (mm) <input id="in-gap" type="number" min="0.5" max="30" step="0.1" value="2" required></label>
+              <label id="gap-field">فاصله عمودی (mm) <input id="in-gap" type="number" min="0.5" max="30" step="0.1" value="2" required></label>
+            </div>
+            <div class="row">
+              <label>تعداد ردیف (ستون در عرض رول) <select id="in-columns"><option value="1">تک‌ردیفه (۱ برچسب)</option><option value="2">دو ردیفه (۲ برچسب کنار هم)</option><option value="3">سه ردیفه (۳ برچسب کنار هم)</option><option value="4">چهار ردیفه (۴ برچسب)</option></select></label>
+              <label id="gapx-field">فاصله افقی بین ردیف‌ها (mm) <input id="in-gapx" type="number" min="0" max="30" step="0.1" value="2"></label>
             </div>
             <p id="media-note" class="hint"></p>
           </div>
@@ -244,7 +248,6 @@
   <button id="btn-clear" class="btn small secondary" type="button" title="کارهای منتظر لغو می‌شوند و برای کارهای صف ویندوز درخواست حذف داده می‌شود">پاک کردن صف</button>
   <span class="grow"></span>
   <button id="btn-quit" class="btn small ghost" type="button" title="بستن کامل برنامه">خروج</button>
-  <b id="bar-clock" dir="ltr"></b>
 </footer>
 <script src="/app.js"></script>
 </body>

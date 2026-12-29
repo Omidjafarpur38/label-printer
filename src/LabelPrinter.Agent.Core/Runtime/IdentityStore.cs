@@ -118,12 +118,19 @@ public sealed class IdentityStore(string directory, ISecretProtector protector, 
 /// <see cref="Paper"/> (a4/a5) marks a page printer driven through its Windows driver; absent in every older settings.json (= label printer).</summary>
 /// <param name="GapMm">Gap between labels; 0 = continuous roll. Absent (older settings) = 2 mm.</param>
 /// <param name="MediaSource">"studio" (absent too): size and gap follow each job's Flow Studio design; "fixed": the stock stated here, other jobs refused.</param>
+/// <param name="Columns">Labels side by side across the roll (1 = single, 2 = 2-up, ...). Absent = 1.</param>
+/// <param name="GapXMm">Horizontal gap between side-by-side labels (mm) when Columns > 1. Absent = 2 mm.</param>
 public sealed record PrinterSelection(Guid LocalPrinterId, string Queue, string Language, int Dpi, double WidthMm, double HeightMm, Guid? ErpPrinterId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Paper = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? GapMm = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MediaSource = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MediaSource = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Columns = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? GapXMm = null)
 {
-    [JsonIgnore] public MediaSpec Media => new(WidthMm, HeightMm, GapMm ?? MediaRules.DefaultGapMm);
+    [JsonIgnore] public int EffectiveColumns => Math.Clamp(Columns ?? 1, 1, 6);
+    [JsonIgnore] public double EffectiveGapXMm => EffectiveColumns > 1 ? Math.Max(0, GapXMm ?? MediaRules.DefaultGapMm) : 0;
+    [JsonIgnore] public double TotalWidthMm => Math.Round(WidthMm * EffectiveColumns + EffectiveGapXMm * (EffectiveColumns - 1), 2);
+    [JsonIgnore] public MediaSpec Media => new(TotalWidthMm, HeightMm, GapMm ?? MediaRules.DefaultGapMm);
     [JsonIgnore] public bool FollowsStudio => MediaSource != Printing.MediaSource.Fixed;
 }
 

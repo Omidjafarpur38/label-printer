@@ -490,26 +490,43 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
 
     /// <summary>Saves the new label stock after a job designed for it was set up on the printer, so the window and the next start show it.</summary>
     private Action<MediaSpec> AdoptMedia(Guid localPrinterId) => m => UpdateSettings(s =>
-        s.Printer is { } p && p.LocalPrinterId == localPrinterId ? s with { Printer = p with { WidthMm = m.WidthMm, HeightMm = m.HeightMm, GapMm = m.GapMm } } : s);
+        s.Printer is { } p && p.LocalPrinterId == localPrinterId
+            ? s with
+            {
+                Printer = Math.Abs(m.WidthMm - p.TotalWidthMm) <= MediaRules.ToleranceMm
+                    ? p with { HeightMm = m.HeightMm, GapMm = m.GapMm }
+                    : p with { WidthMm = m.WidthMm, HeightMm = m.HeightMm, GapMm = m.GapMm, Columns = null, GapXMm = null }
+            }
+            : s);
 
     /// <param name="gapMm">Gap between labels, 0 for a continuous roll; NaN keeps 2 mm.</param>
     /// <param name="source">"studio": size and gap follow each Flow Studio job; "fixed": the size given here, other jobs refused.</param>
+    /// <param name="columns">Number of labels side by side across the roll (1..6); default 1.</param>
+    /// <param name="gapXMm">Horizontal gap between side-by-side labels (mm) when columns > 1; NaN keeps 2 mm.</param>
     public ActionResult SelectPrinter(string queue, string language, int dpi, double widthMm, double heightMm, string? paper = null,
-        double gapMm = double.NaN, string? source = null)
+        double gapMm = double.NaN, string? source = null, int columns = 1, double gapXMm = double.NaN)
     {
         if (double.IsNaN(gapMm)) gapMm = MediaRules.DefaultGapMm;
+        if (columns < 1 || columns > 6) return new(false, "تعداد ردیف (ستون در عرض رول) باید بین ۱ تا ۶ باشد.");
+        if (double.IsNaN(gapXMm)) gapXMm = MediaRules.DefaultGapMm;
+        if (columns > 1 && gapXMm is < 0 or > 30) return new(false, "فاصله‌ی افقی بین ردیف‌ها باید بین ۰ تا ۳۰ میلی‌متر باشد.");
         source = source == MediaSource.Fixed ? MediaSource.Fixed : MediaSource.Studio;
         paper = string.IsNullOrWhiteSpace(paper) || paper == "label" ? null : paper.ToLowerInvariant();
         if (paper is not null)
         {
             // Page printer: size from the paper name, resolution and quality from the driver. No DPI is asked for.
             if (PaperSizes.Mm(paper) is not { } mm) return new(false, "اندازه‌ی کاغذ باید A4 یا A5 باشد.");
-            (language, dpi, widthMm, heightMm) = ("tspl", 203, mm.WidthMm, mm.HeightMm); // placeholders, never sent: page mode does not register with the ERP
+            (language, dpi, widthMm, heightMm, columns) = ("tspl", 203, mm.WidthMm, mm.HeightMm, 1); // placeholders, never sent: page mode does not register with the ERP
         }
         language = (language ?? "").ToLowerInvariant();
         if (language is not ("tspl" or "zpl")) return new(false, "زبان چاپگر باید TSPL یا ZPL باشد.");
         if (dpi is not (203 or 300 or 600)) return new(false, "DPI باید ۲۰۳، ۳۰۰ یا ۶۰۰ باشد.");
         if (widthMm is < 10 or > 200 || heightMm is < 5 or > 1000 || double.IsNaN(widthMm) || double.IsNaN(heightMm)) return new(false, "اندازه‌ی لیبل خارج از محدوده است (عرض ۱۰ تا ۲۰۰، ارتفاع ۵ تا ۱۰۰۰ میلی‌متر).");
+        if (paper is null)
+        {
+            var totalW = Math.Round(widthMm * columns + (columns > 1 ? gapXMm * (columns - 1) : 0), 2);
+            if (totalW > 200) return new(false, $"عرض کل رول ({totalW:0.#}mm برای {columns} ردیف) از ۲۰۰ میلی‌متر بیشتر است.");
+        }
         if (gapMm is < 0 or > 30) return new(false, "فاصله‌ی بین لیبل‌ها باید بین ۰ (رول پیوسته) و ۳۰ میلی‌متر باشد.");
         if (platform.RequiresExistingQueue && !platform.Queues().Contains(queue, StringComparer.OrdinalIgnoreCase)) return new(false, "چاپگری با این نام پیدا نشد.");
 
@@ -524,9 +541,11 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
             var old = s.Printer;
             var id = old is not null && string.Equals(old.Queue, queue, StringComparison.OrdinalIgnoreCase) ? old.LocalPrinterId : Guid.NewGuid();
             return s with { Printer = new PrinterSelection(id, queue, language, dpi, widthMm, heightMm, Paper: paper,
-                GapMm: paper is null ? gapMm : null, MediaSource: paper is null ? source : null) };
+                GapMm: paper is null ? gapMm : null, MediaSource: paper is null ? source : null,
+                Columns: paper is null && columns > 1 ? columns : null, GapXMm: paper is null && columns > 1 ? gapXMm : null) };
         });
-        log.Write(paper is null ? $"printer selected: '{queue}' {language} {dpi}dpi, label {new MediaSpec(widthMm, heightMm, gapMm).Describe()} ({source})" : $"page printer selected: '{queue}' {paper}");
+        var savedMedia = new MediaSpec(Math.Round(widthMm * columns + (columns > 1 ? gapXMm * (columns - 1) : 0), 2), heightMm, gapMm);
+        log.Write(paper is null ? $"printer selected: '{queue}' {language} {dpi}dpi, label {savedMedia.Describe()} ({columns} col, {source})" : $"page printer selected: '{queue}' {paper}");
         Start();
         return new(true, paper is null
             ? (source == MediaSource.Studio
@@ -649,7 +668,7 @@ internal sealed class AgentService(AgentHost host, IPlatform platform, FileLog l
 
     private byte[] TestBytes(PrinterSelection printer)
     {
-        var label = TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm, printer.Media.GapMm);
+        var label = TestLabel.Build(printer.Language, printer.Dpi, printer.WidthMm, printer.HeightMm, printer.Media.GapMm, printer.EffectiveColumns, printer.EffectiveGapXMm);
         if (_calibrated is { } done && MediaRules.Same(done, printer.Media)) return label;
         log.Write($"test print on a label size not measured yet ({printer.Media.Describe()}): calibrating first");
         return [.. MediaRules.Setup(printer.Language, printer.Media, printer.Dpi, calibrate: true), .. label];

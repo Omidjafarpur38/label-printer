@@ -196,7 +196,7 @@ internal sealed class UiServer : IDisposable
             case "printer" when parts.Length == 2:
                 var dpi = Num("dpi");
                 var paper = Str("paper");
-                result = double.IsNaN(dpi) && paper is "" or "label" ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), double.IsNaN(dpi) ? 0 : (int)dpi, Num("widthMm"), Num("heightMm"), paper, Num("gapMm"), Str("source"));
+                result = double.IsNaN(dpi) && paper is "" or "label" ? new(false, "DPI نامعتبر است.") : _service.SelectPrinter(Str("queue"), Str("language"), double.IsNaN(dpi) ? 0 : (int)dpi, Num("widthMm"), Num("heightMm"), paper, Num("gapMm"), Str("source"), double.IsNaN(Num("columns")) ? 1 : (int)Num("columns"), Num("gapXMm"));
                 break;
             // A fixed calibration print on the saved printer; not an ERP job, never journaled, never a resubmission.
             case "printer" when parts.Length == 3 && parts[2] == "test": result = Bool("confirm") ? _service.TestPrint() : new(false, "تأیید لازم است."); break;
@@ -274,7 +274,7 @@ internal sealed class UiServer : IDisposable
             heldPolicy = settings.PrintHeldWhenOnline == true,
             autoUpdate = settings.AutoUpdate != false,
             printer = settings.Printer is { } p ? new { queue = p.Queue, language = p.Language, dpi = p.Dpi, widthMm = p.WidthMm, heightMm = p.HeightMm, paper = p.Paper,
-                gapMm = p.Media.GapMm, source = p.FollowsStudio ? MediaSource.Studio : MediaSource.Fixed } : null,
+                gapMm = p.Media.GapMm, source = p.FollowsStudio ? MediaSource.Studio : MediaSource.Fixed, columns = p.EffectiveColumns, gapXMm = p.EffectiveGapXMm, totalWidthMm = p.TotalWidthMm } : null,
             queues,
             autostart = _service.Platform.AutostartEnabled,
             quarantine,

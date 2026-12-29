@@ -41,12 +41,12 @@ let initialTabChosen = false;
 let dismissedUpdate = '';
 let heldSeen = 0;
 
-// Header and bottom-bar clock: local date and time in Persian, every second.
+// Header clock: local date and time in Persian, every second.
 function tick() {
   const d = new Date();
   $('today').textContent = d.toLocaleDateString('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const t = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  $('clock').textContent = t; $('bar-clock').textContent = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  $('clock').textContent = t;
 }
 tick(); setInterval(tick, 1000);
 
@@ -122,12 +122,14 @@ function render(s) {
       $('in-source').value = s.printer.source || 'studio';
       $('in-media').value = s.printer.gapMm > 0 ? 'gap' : 'continuous';
       if (s.printer.gapMm > 0) $('in-gap').value = s.printer.gapMm;
+      $('in-columns').value = String(s.printer.columns || 1);
+      $('in-gapx').value = s.printer.gapXMm != null ? s.printer.gapXMm : 2;
     }
     formsFilled = true; updatePreview();
   }
   // Following Flow Studio, the saved size changes with the jobs: show it while the operator is not editing the form.
   if (s.printer && !s.printer.paper && s.printer.source !== 'fixed' && formsFilled && !$('printer-form').contains(document.activeElement)
-      && formMatchesSaved(true)) { $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm; if (s.printer.gapMm > 0) $('in-gap').value = s.printer.gapMm; updatePreview(); }
+      && formMatchesSaved(true)) { $('in-width').value = s.printer.widthMm; $('in-height').value = s.printer.heightMm; if (s.printer.gapMm > 0) $('in-gap').value = s.printer.gapMm; $('in-columns').value = String(s.printer.columns || 1); if (s.printer.gapXMm != null) $('in-gapx').value = s.printer.gapXMm; updatePreview(); }
   $('card-printer').querySelector('h2').lastChild.textContent = ' چاپگر' + (s.printer ? ' — ' + s.printer.queue : ' (انتخاب نشده)');
 
   const pb = $('btn-pause');
@@ -239,22 +241,29 @@ function cancelQueued(j) {
 
 function updatePreview() {
   const paper = $('in-paper').value, page = paper !== 'label', continuous = $('in-media').value === 'continuous';
+  const cols = page ? 1 : Math.max(1, Number($('in-columns').value) || 1);
+  const gapX = cols > 1 ? Math.max(0, Number($('in-gapx').value) || 0) : 0;
   $('label-fields').hidden = page; $('page-note').hidden = !page;
   for (const id of ['in-width', 'in-height', 'in-gap']) $(id).required = !page && !(id === 'in-gap' && continuous);
   $('gap-field').style.visibility = continuous ? 'hidden' : '';
+  $('gapx-field').style.visibility = cols > 1 ? '' : 'hidden';
   $('paper').classList.toggle('continuous', !page && continuous);
-  $('media-note').textContent = page ? '' : $('in-source').value === 'fixed'
+  const singleW = Number($('in-width').value), singleH = Number($('in-height').value);
+  const totalW = Math.round((singleW * cols + gapX * (cols - 1)) * 100) / 100;
+  $('media-note').textContent = page ? '' : (cols > 1 ? `عرض کل رول: ${mm(totalW)} میلی‌متر (${fa(cols)} برچسب ${mm(singleW)}×${mm(singleH)} کنار هم). ` : '') + ($('in-source').value === 'fixed'
     ? 'فقط همین اندازه چاپ می‌شود؛ طرح دیگر خطای «عدم تطابق» می‌گیرد و چیزی چاپ نمی‌شود.'
-    : 'اندازه از طرح هر کار گرفته می‌شود و با تغییر آن چاپگر خودکار کالیبره می‌شود. عددها اندازه‌ی فعلی‌اند.';
-  const [w, h] = page ? PAPER_MM[paper] : [Number($('in-width').value), Number($('in-height').value)];
+    : 'اندازه از طرح هر کار گرفته می‌شود و با تغییر آن چاپگر خودکار کالیبره می‌شود.');
+  const [w, h] = page ? PAPER_MM[paper] : [totalW, singleH];
   const box = $('paper'), ok = w > 0 && h > 0;
   box.style.visibility = ok ? '' : 'hidden'; if (!ok) return;
   const k = Math.min(180 / w, 150 / h); // fits the 210×170 preview box, keeping the real ratio
   box.style.width = Math.max(6, Math.round(w * k)) + 'px'; box.style.height = Math.max(6, Math.round(h * k)) + 'px';
-  $('paper-size').textContent = `${w} × ${h} mm` + (page ? ' ' + paper.toUpperCase() : continuous ? ' پیوسته' : ` + ${$('in-gap').value}`);
+  box.classList.toggle('multi', !page && cols > 1);
+  box.style.setProperty('--cols', String(cols));
+  $('paper-size').textContent = (page ? `${w} × ${h} mm ${paper.toUpperCase()}` : cols > 1 ? `${singleW}×${singleH} ×${cols} (${totalW}mm)` : `${singleW} × ${singleH} mm`) + (page ? '' : continuous ? ' پیوسته' : ` + ${$('in-gap').value}`);
 }
-for (const id of ['in-width', 'in-height', 'in-gap']) $(id).addEventListener('input', updatePreview);
-for (const id of ['in-paper', 'in-media', 'in-source']) $(id).addEventListener('change', updatePreview);
+for (const id of ['in-width', 'in-height', 'in-gap', 'in-gapx']) $(id).addEventListener('input', updatePreview);
+for (const id of ['in-paper', 'in-media', 'in-source', 'in-columns']) $(id).addEventListener('change', updatePreview);
 updatePreview();
 
 async function detect() {
@@ -279,16 +288,17 @@ $('btn-detect').addEventListener('click', detect);
 $('in-queue').addEventListener('change', detect);
 function printerFormBody() {
   const paper = $('in-paper').value;
+  const columns = Math.max(1, Number($('in-columns').value) || 1);
   return paper !== 'label' ? { queue: $('in-queue').value, paper }
     : { queue: $('in-queue').value, paper, language: $('in-language').value, dpi: Number($('in-dpi').value), widthMm: Number($('in-width').value), heightMm: Number($('in-height').value),
-        gapMm: $('in-media').value === 'continuous' ? 0 : Number($('in-gap').value), source: $('in-source').value };
+        gapMm: $('in-media').value === 'continuous' ? 0 : Number($('in-gap').value), source: $('in-source').value, columns, gapXMm: columns > 1 ? Number($('in-gapx').value) : 0 };
 }
 /** @param {boolean} ignoreSize true: everything but the size (which follows Flow Studio) matches the saved printer. */
 function formMatchesSaved(ignoreSize) {
   const p = current && current.printer, f = printerFormBody();
   if (!p || p.queue !== f.queue || (p.paper || 'label') !== f.paper) return false;
   return f.paper !== 'label' || (p.language === f.language && p.dpi === f.dpi && (p.source || 'studio') === f.source && (p.gapMm > 0) === (f.gapMm > 0)
-    && (ignoreSize || (p.widthMm === f.widthMm && p.heightMm === f.heightMm && p.gapMm === f.gapMm)));
+    && (ignoreSize || (p.widthMm === f.widthMm && p.heightMm === f.heightMm && p.gapMm === f.gapMm && (p.columns || 1) === f.columns && ((p.columns || 1) === 1 || (p.gapXMm || 0) === f.gapXMm))));
 }
 $('btn-test').addEventListener('click', async () => {
   if (!formMatchesSaved()) { toast('اول تغییرها را با «ذخیره چاپگر» ذخیره کنید؛ چاپ آزمایشی روی تنظیم ذخیره‌شده انجام می‌شود.', false); return; }
