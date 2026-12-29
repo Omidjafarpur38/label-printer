@@ -58,9 +58,7 @@ public static class TestLabel
         }
         else if (language == "tspl")
         {
-            sb.Append(c, $"SIZE {totalWidthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nDIRECTION 1,0\r\n");
-            if (gapMm > 0) sb.Append("HOME\r\n");
-            sb.Append("CLS\r\n");
+            sb.Append(c, $"SIZE {totalWidthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nDIRECTION 1,0\r\nCLS\r\n");
             string big = Font(title.Length), small = Font(Line2(0).Length);
             bool show2 = h > dpi / 2;
             int bigH = CharH(big), smallH = CharH(small);
