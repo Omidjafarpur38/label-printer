@@ -1,4 +1,12 @@
 'use strict';
+// Desktop-app behaviour: block browser right-click menu (except inputs/textareas for paste) and web shortcuts.
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+document.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && (k === 'u' || k === 'p' || k === 's' || (e.shiftKey && (k === 'i' || k === 'j' || k === 'c'))))) {
+    e.preventDefault();
+  }
+});
 const $ = (id) => document.getElementById(id);
 const JOB_STATE = {
   accepted_by_agent: ['در انتظار ارسال به چاپگر', 'st-wait'],

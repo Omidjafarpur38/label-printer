@@ -22,7 +22,7 @@ internal sealed record UpdateOptions(Uri BaseUri, IReadOnlyList<byte[]> Keys, st
         if (FromTestEnvironment(Environment.GetEnvironmentVariable) is { } test) return test;
 #endif
         var channel = ChannelFor(AgentHost.Version);
-        return new(new Uri(Redactor.DefaultOrigin), TrustedKeys.FlowAnchors(channel), AgentHost.Version, TimeSpan.FromSeconds(45), TimeSpan.FromHours(6), channel);
+        return new(new Uri(Redactor.DefaultOrigin), TrustedKeys.FlowAnchors(channel), AgentHost.Version, TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(15), channel);
     }
 
 #if LP_UPDATE_TEST

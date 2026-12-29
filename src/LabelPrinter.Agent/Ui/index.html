@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>فلو پرینت — Flow Print</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -63,25 +64,29 @@
             <label>نوع کاغذ <select id="in-paper"><option value="label">لیبل (رول)</option><option value="a4">A4</option><option value="a5">A5</option></select></label>
           </div>
           <div id="label-fields">
-            <div class="row three">
+            <div class="bridge-note"><b>حالت واسطه فعال است:</b> پس از انتخاب چاپگر و تست اولیه، اندازه، تعداد ردیف، فاصله و طرح هر لیبل به‌صورت خودکار از <b>فلو استودیو / فلو پوشاک</b> دریافت می‌شود.</div>
+            <div class="row">
               <label>زبان چاپگر
                 <span class="lang-line"><select id="in-language"><option value="tspl">TSPL</option><option value="zpl">ZPL</option></select><button type="button" id="btn-detect" class="icon-btn" title="تشخیص خودکار زبان و رزولوشن از درایور" aria-label="تشخیص خودکار زبان">⟳</button><span class="small muted">خودکار</span></span>
               </label>
               <label>رزولوشن <select id="in-dpi"><option>203</option><option>300</option><option>600</option></select></label>
-              <label>اندازه‌ی لیبل <select id="in-source"><option value="studio">خودکار از فلو استودیو</option><option value="fixed">ثابت</option></select></label>
             </div>
             <p id="detect-note" class="hint" aria-live="polite"></p>
-            <div class="row four">
-              <label>نوع رول <select id="in-media"><option value="gap">با فاصله</option><option value="continuous">پیوسته</option></select></label>
-              <label>عرض هر برچسب (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="51" required></label>
-              <label>ارتفاع (mm) <input id="in-height" type="number" min="5" max="1000" step="0.1" value="30" required></label>
-              <label id="gap-field">فاصله عمودی (mm) <input id="in-gap" type="number" min="0.5" max="30" step="0.1" value="2" required></label>
-            </div>
-            <div class="row">
-              <label>تعداد ردیف (ستون در عرض رول) <select id="in-columns"><option value="1">تک‌ردیفه (۱ برچسب)</option><option value="2">دو ردیفه (۲ برچسب کنار هم)</option><option value="3">سه ردیفه (۳ برچسب کنار هم)</option><option value="4">چهار ردیفه (۴ برچسب)</option></select></label>
-              <label id="gapx-field">فاصله افقی بین ردیف‌ها (mm) <input id="in-gapx" type="number" min="0" max="30" step="0.1" value="2"></label>
-            </div>
-            <p id="media-note" class="hint"></p>
+            <details class="advanced-media" id="advanced-media">
+              <summary>تنظیمات اندازه برای چاپ آزمایشی اولیه <span class="muted small">(در چاپ واقعی از فلو استودیو می‌آید)</span></summary>
+              <div class="row four">
+                <label>نوع رول <select id="in-media"><option value="gap">با فاصله</option><option value="continuous">پیوسته</option></select></label>
+                <label>عرض هر برچسب (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="51" required></label>
+                <label>ارتفاع (mm) <input id="in-height" type="number" min="5" max="1000" step="0.1" value="30" required></label>
+                <label id="gap-field">فاصله عمودی (mm) <input id="in-gap" type="number" min="0.5" max="30" step="0.1" value="2" required></label>
+              </div>
+              <div class="row three">
+                <label>تعداد ردیف (ستون در عرض رول) <select id="in-columns"><option value="1">تک‌ردیفه (۱ برچسب)</option><option value="2">دو ردیفه (۲ برچسب کنار هم)</option><option value="3">سه ردیفه (۳ برچسب کنار هم)</option><option value="4">چهار ردیفه (۴ برچسب)</option></select></label>
+                <label id="gapx-field">فاصله افقی بین ردیف‌ها (mm) <input id="in-gapx" type="number" min="0" max="30" step="0.1" value="2"></label>
+                <label>منبع اندازه <select id="in-source"><option value="studio">خودکار از فلو استودیو (پیشنهادی)</option><option value="fixed">ثابت (قفل روی همین اندازه)</option></select></label>
+              </div>
+              <p id="media-note" class="hint"></p>
+            </details>
           </div>
           <p id="page-note" class="muted small" hidden>اندازه‌ی کاغذ، حاشیه‌ی قابل چاپ و کیفیت را درایور ویندوز تعیین می‌کند؛ رزولوشن لازم نیست. فعلاً فقط چاپ آزمایشی روی این چاپگر انجام می‌شود و کارهای سامانه روی چاپگر لیبل چاپ می‌شوند.</p>
         </div>
@@ -164,38 +169,34 @@
         </ul>
       </li>
       <li>
-        <h3>گرفتن کد اتصال</h3>
+        <h3>گرفتن کد اتصال از فلو پوشاک</h3>
         <ul>
-          <li>کد را مدیر تولیدی در سامانه می‌سازد. کد ۸ حرف و عدد است (مثل <bdi dir="ltr">7K3M-9QX2</bdi>)، یک‌بار مصرف است و ۱۰ دقیقه اعتبار دارد.</li>
-          <li class="note"><b>وضعیت فعلی:</b> در این نسخه هنوز دکمه‌ی «ساخت کد اتصال» در صفحه‌های سامانه نیست. کد فعلاً با فراخوانی <bdi dir="ltr">POST /api/label-print/pairing-codes</bdi> توسط مدیر فنی ساخته می‌شود.</li>
-          <li>کد را فقط در همین برنامه وارد کنید. آن را برای کسی نفرستید و جایی ننویسید.</li>
+          <li>در فلو پوشاک از بخش <b>کالاها ← چاپ لیبل ← اتصال / تنظیم فلو پرینتر</b> یا در <b>فلو استودیو ← اتصال چاپگر ویندوز</b> وارد تب <b>اتصال رایانه</b> شوید و <b>ساخت کد اتصال</b> را بزنید.</li>
+          <li>کد ۸ حرفی و یک‌بارمصرف است و ۱۰ دقیقه اعتبار دارد. آن را فقط در همین برنامه وارد کنید.</li>
         </ul>
       </li>
       <li>
         <h3>تب «اتصال»</h3>
         <ol>
           <li>کد اتصال را بنویسید یا بچسبانید. خط تیره و فاصله مهم نیست.</li>
-          <li>یک نام برای این کامپیوتر بنویسید (مثلاً «انبار ۱»).</li>
+          <li>یک نام برای این کامپیوتر بنویسید (مثلاً «صندوق ۱» یا «انبار»).</li>
           <li>«اتصال» را بزنید. اگر موفق شود، کنار تب ✓ می‌آید.</li>
         </ol>
         <p class="muted small">اگر خطا آمد: یا کد منقضی یا مصرف‌شده است (کد تازه بگیرید)، یا اینترنت قطع است.</p>
       </li>
       <li>
-        <h3>تب «چاپگر»</h3>
+        <h3>تب «چاپگر» (راه‌اندازی یک‌باره — حالت واسطه)</h3>
         <ol>
-          <li><b>چاپگر:</b> چاپگر لیبل را از فهرست انتخاب کنید. زبان و رزولوشن خودکار از درایور خوانده می‌شود. اگر «نامعلوم» ماند، زبان را از دفترچه یا برچسب پشت چاپگر بردارید (TSC و 4BARCODE معمولاً TSPL؛ Zebra معمولاً ZPL).</li>
-          <li><b>نوع کاغذ:</b> «لیبل (رول)». A4 و A5 فقط برای چاپگر معمولی و چاپ آزمایشی است.</li>
-          <li><b>اندازه‌ی لیبل:</b> «خودکار از طرح فلو استودیو» را بگذارید. اندازه و فاصله‌ی هر کار از طرح همان کار گرفته می‌شود و اگر با کار قبلی فرق کند، چاپگر پیش از چاپ خودکار کالیبره می‌شود. «ثابت» یعنی فقط همین اندازه چاپ شود و کاری با اندازه‌ی دیگر خطای «عدم تطابق» بگیرد.</li>
-          <li><b>نوع رول:</b> «رول لیبل با فاصله» برای لیبل‌های جدا (فاصله معمولاً ۲ تا ۳ میلی‌متر)؛ «رول پیوسته» برای رول بدون فاصله.</li>
-          <li><b>عرض و ارتفاع:</b> لیبل واقعی را با خط‌کش اندازه بگیرید (ارتفاع بدون فاصله). مثال: لیبل ۱۰۰×۶۵ با فاصله‌ی ۲.</li>
-          <li>«ذخیره چاپگر»، بعد «کالیبره کاغذ»، بعد «چاپ آزمایشی». باید کادری دور لبه‌ی لیبل و نوشته‌ی FLOW PRINT TEST بیرون بیاید.</li>
+          <li><b>چاپگر:</b> چاپگر لیبل را از فهرست انتخاب کنید. زبان و رزولوشن خودکار از درایور خوانده می‌شود (برای 4BARCODE و TSC معمولاً TSPL و ۲۰۳؛ برای Zebra معمولاً ZPL).</li>
+          <li><b>تست اولیه:</b> اگر می‌خواهید چاپ آزمایشی بگیرید، «تنظیمات اندازه برای چاپ آزمایشی اولیه» را باز کنید، اندازه‌ی هر برچسب و تعداد ردیف (مثلاً ۵۱×۳۰ و دو ردیفه با فاصله‌ی ۲mm) را بگذارید، <b>ذخیره چاپگر</b>، بعد <b>کالیبره کاغذ</b> و بعد <b>چاپ آزمایشی</b> را بزنید.</li>
+          <li><b>بعد از تست اولیه:</b> فلو پرینت فقط <b>واسطه</b> است! دیگر نیازی به تغییر اندازه یا گپ در فلو پرینت نیست — هر طرحی از فلو استودیو یا لیست کالاهای فلو پوشاک بفرستید، اندازه، تعداد ردیف و گپ آن خودکار روی چاپگر اعمال می‌شود.</li>
         </ol>
       </li>
       <li>
-        <h3>اولین کار از فلو استودیو</h3>
+        <h3>چاپ همیشگی از لیست کالاها (مثلاً ۵۱×۳۰ دو ردیفه)</h3>
         <ol>
-          <li>در فلو استودیو اندازه‌ی طرح را همان اندازه‌ی لیبل واقعی بگذارید و یک کار با یک نسخه بفرستید.</li>
-          <li>در تب «کارها» ببینید: «در صف ویندوز» یعنی ویندوز کار را گرفته، «چاپ‌شده» یعنی ویندوز پایان چاپ را گزارش داده. لیبل را خودتان هم نگاه کنید.</li>
+          <li>یک بار در <b>فلو استودیو (لیبل فروش)</b> الگوی <b>۵۱×۳۰ دو ردیفه</b> را مرتب و <b>ذخیره</b> کنید.</li>
+          <li>از این به بعد در <b>لیست کالاها</b> یک یا چند کالا را انتخاب کنید ← <b>چاپ لیبل</b> ← تعداد هر رنگ/سایز را بزنید ← <b>چاپ لیبل</b>. کالاها جفت‌جفت در دو ردیف کنار هم چاپ می‌شوند.</li>
         </ol>
       </li>
     </ol>

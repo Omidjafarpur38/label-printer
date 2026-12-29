@@ -52,7 +52,9 @@ public static class TestLabel
         }
         else if (language == "tspl")
         {
-            sb.Append(c, $"SIZE {totalWidthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nDIRECTION 1\r\nCLS\r\n");
+            sb.Append(c, $"SIZE {totalWidthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nDIRECTION 1,0\r\n");
+            if (gapMm > 0) sb.Append("HOME\r\n");
+            sb.Append("CLS\r\n");
             string big = Font(15), small = Font(size.Length);
             for (int col = 0; col < cols; col++)
             {

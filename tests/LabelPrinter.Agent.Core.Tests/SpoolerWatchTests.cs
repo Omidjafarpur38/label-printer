@@ -316,7 +316,7 @@ public sealed class MediaTests
     [Test] public void SetupCommandsSetSizeGapOrContinuousAndCalibrateOnlyGapStock()
     {
         var gap = Encoding.ASCII.GetString(MediaRules.Setup("tspl", Loaded, 203, calibrate: true));
-        Check.Equal("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT\r\n", gap, "TSPL gap labels + sensor calibration, nothing printed");
+        Check.Equal("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nGAPDETECT\r\nHOME\r\n", gap, "TSPL gap labels + sensor calibration, nothing printed");
         var cont = Encoding.ASCII.GetString(MediaRules.Setup("tspl", new(100, 150, 0), 203, calibrate: true));
         Check.Equal("SIZE 100 mm,150 mm\r\nGAP 0 mm,0 mm\r\n", cont, "TSPL continuous: GAP 0, no gap detection");
         var zpl = Encoding.ASCII.GetString(MediaRules.Setup("zpl", Loaded, 203, calibrate: true));
@@ -345,7 +345,7 @@ public sealed class MediaTests
         var changed = Following(output, new(100, 60, 2));
         var id = Guid.NewGuid();
         Check.Equal(SpoolOutcome.Accepted, changed.Spooler.Submit(Request(id)).Outcome, "printed after set-up");
-        Check.True(Encoding.ASCII.GetString(changed.Setup.Submissions.Single().Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT"), "set-up for the design's stock first");
+        Check.True(Encoding.ASCII.GetString(changed.Setup.Submissions.Single().Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\n") && Encoding.ASCII.GetString(changed.Setup.Submissions.Single().Payload).Contains("GAPDETECT"), "set-up for the design's stock first");
         Check.True(changed.Jobs.Submissions.Single().Payload.SequenceEqual(Rig.Payload()), "the job's own bytes, unchanged");
         Check.Equal(new MediaSpec(100, 65, 2), changed.Adopted.Single(), "the new stock is saved");
         changed.Spooler.Submit(Request(Guid.NewGuid()));
@@ -411,7 +411,7 @@ public sealed class PanelMediaTests : IDisposable
         PanelBench.WaitFor(() => _b.JobState(id) == "submitted_to_spooler", "submitted");
         var sent = _b.Platform.Spooler.Submissions;
         Check.Equal(2, sent.Count, "set-up, then the job");
-        Check.True(Encoding.ASCII.GetString(sent[0].Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT"), "set-up for 100x65 first");
+        Check.True(Encoding.ASCII.GetString(sent[0].Payload).Contains("SIZE 100 mm,65 mm\r\nGAP 2 mm,0 mm\r\n") && Encoding.ASCII.GetString(sent[0].Payload).Contains("GAPDETECT"), "set-up for 100x65 first");
         Check.Equal(id, sent[1].JobId, "then the job itself");
         var p = _b.State()["printer"]!;
         Check.Equal(65.0, p["heightMm"]!.GetValue<double>(), "the window shows the size of the design");
@@ -438,7 +438,7 @@ public sealed class PanelMediaTests : IDisposable
         Check.True(_b.Post("/api/printer/calibrate").Status == 400, "needs confirmation");
         var r = _b.Post("/api/printer/calibrate", new { confirm = true });
         Check.True(r.Status == 200, "calibration queued: " + r.Body);
-        Check.Equal("SIZE 50 mm,30 mm\r\nGAP 2 mm,0 mm\r\nGAPDETECT\r\n", Encoding.ASCII.GetString(_b.Platform.Spooler.Submissions.Single().Payload), "saved stock + sensor calibration");
+        Check.Equal("SIZE 50 mm,30 mm\r\nGAP 2 mm,0 mm\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nGAPDETECT\r\nHOME\r\n", Encoding.ASCII.GetString(_b.Platform.Spooler.Submissions.Single().Payload), "saved stock + sensor calibration");
         Check.True(_b.Post("/api/printer", new { queue = "Test Queue", language = "tspl", dpi = 203, widthMm = 100, heightMm = 150, gapMm = 0 }).Status == 200, "continuous roll saved");
         Check.Equal(0.0, _b.State()["printer"]!["gapMm"]!.GetValue<double>(), "gap 0 = continuous");
         Check.True(_b.Post("/api/printer/test", new { confirm = true }).Status == 200, "test print");

@@ -139,6 +139,10 @@ internal sealed class WindowsPlatform : IPlatform
         psi.ArgumentList.Add("--user-data-dir=" + profileDir);
         psi.ArgumentList.Add("--no-first-run");
         psi.ArgumentList.Add("--no-default-browser-check");
+        psi.ArgumentList.Add("--disable-features=Translate");
+        psi.ArgumentList.Add("--disable-translate");
+        psi.ArgumentList.Add("--disable-infobars");
+        psi.ArgumentList.Add("--disable-extensions");
         psi.ArgumentList.Add("--start-maximized");
         Process.Start(psi);
     }

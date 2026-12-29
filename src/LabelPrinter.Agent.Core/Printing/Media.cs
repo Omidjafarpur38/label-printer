@@ -68,7 +68,7 @@ public static class MediaRules
         {
             sb.Append(c, $"SIZE {m.WidthMm:0.##} mm,{m.HeightMm:0.##} mm\r\n");
             sb.Append(m.Continuous ? "GAP 0 mm,0 mm\r\n" : string.Format(c, "GAP {0:0.##} mm,0 mm\r\n", m.GapMm));
-            if (calibrate && !m.Continuous) sb.Append("GAPDETECT\r\n");
+            if (calibrate && !m.Continuous) sb.Append("OFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nGAPDETECT\r\nHOME\r\n");
         }
         else throw new ArgumentOutOfRangeException(nameof(language), language, "tspl or zpl");
         return Encoding.ASCII.GetBytes(sb.ToString());
