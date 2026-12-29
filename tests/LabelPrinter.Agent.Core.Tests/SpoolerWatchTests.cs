@@ -143,7 +143,7 @@ public sealed class TestPrintTests
     {
         var tspl = Encoding.ASCII.GetString(TestLabel.Build("tspl", 203, 50, 30));
         Check.True(tspl.StartsWith("SIZE 50 mm,30 mm\r\n"), "TSPL size: " + tspl);
-        Check.True(tspl.Contains("BOX 4,4,396,236,2") && tspl.EndsWith("PRINT 1,1\r\n"), "TSPL frame at the label edge, one copy: " + tspl);
+        Check.True(!tspl.Contains("BOX ") && tspl.Contains("FLOW PRINT TEST") && tspl.EndsWith("PRINT 1,1\r\n"), "TSPL centered test without outer border, one copy: " + tspl);
         var zpl = Encoding.ASCII.GetString(TestLabel.Build("zpl", 203, 50, 30));
         Check.True(zpl.StartsWith("^XA^MNY^PW400^LL240") && zpl.Contains("^PQ1^XZ"), "ZPL 50x30 mm at 203 dpi = 400x240 dots: " + zpl);
         var z300 = Encoding.ASCII.GetString(TestLabel.Build("zpl", 300, 100, 150));

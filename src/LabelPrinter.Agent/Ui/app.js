@@ -251,24 +251,91 @@ function updatePreview() {
   const paper = $('in-paper').value, page = paper !== 'label', continuous = $('in-media').value === 'continuous';
   const cols = page ? 1 : Math.max(1, Number($('in-columns').value) || 1);
   const gapX = cols > 1 ? Math.max(0, Number($('in-gapx').value) || 0) : 0;
+  const gapY = continuous ? 0 : Math.max(0, Number($('in-gap').value) || 0);
   $('label-fields').hidden = page; $('page-note').hidden = !page;
   for (const id of ['in-width', 'in-height', 'in-gap']) $(id).required = !page && !(id === 'in-gap' && continuous);
   $('gap-field').style.visibility = continuous ? 'hidden' : '';
   $('gapx-field').style.visibility = cols > 1 ? '' : 'hidden';
-  $('paper').classList.toggle('continuous', !page && continuous);
   const singleW = Number($('in-width').value), singleH = Number($('in-height').value);
   const totalW = Math.round((singleW * cols + gapX * (cols - 1)) * 100) / 100;
   $('media-note').textContent = page ? '' : (cols > 1 ? `عرض کل رول: ${mm(totalW)} میلی‌متر (${fa(cols)} برچسب ${mm(singleW)}×${mm(singleH)} کنار هم). ` : '') + ($('in-source').value === 'fixed'
     ? 'فقط همین اندازه چاپ می‌شود؛ طرح دیگر خطای «عدم تطابق» می‌گیرد و چیزی چاپ نمی‌شود.'
     : 'اندازه از طرح هر کار گرفته می‌شود و با تغییر آن چاپگر خودکار کالیبره می‌شود.');
+  const warn = $('paper-warn');
+  if (warn) {
+    const tooWide = !page && totalW > 104;
+    warn.hidden = !tooWide;
+    warn.textContent = tooWide ? `⚠ عرض کل رول (${mm(totalW)}mm) از ۱۰۴mm بیشتر است؛ در چاپگرهای ۴ اینچ (مثل 4BARCODE) فاصله‌ی افقی را ۲mm بگذارید تا هر دو ستون چاپ شوند.` : '';
+  }
+  const box = $('paper');
   const [w, h] = page ? PAPER_MM[paper] : [totalW, singleH];
-  const box = $('paper'), ok = w > 0 && h > 0;
-  box.style.visibility = ok ? '' : 'hidden'; if (!ok) return;
-  const k = Math.min(180 / w, 150 / h); // fits the 210×170 preview box, keeping the real ratio
-  box.style.width = Math.max(6, Math.round(w * k)) + 'px'; box.style.height = Math.max(6, Math.round(h * k)) + 'px';
-  box.classList.toggle('multi', !page && cols > 1);
-  box.style.setProperty('--cols', String(cols));
-  $('paper-size').textContent = (page ? `${w} × ${h} mm ${paper.toUpperCase()}` : cols > 1 ? `${singleW}×${singleH} ×${cols} (${totalW}mm)` : `${singleW} × ${singleH} mm`) + (page ? '' : continuous ? ' پیوسته' : ` + ${$('in-gap').value}`);
+  const ok = w > 0 && h > 0;
+  box.style.visibility = ok ? '' : 'hidden';
+  if (!ok) { box.replaceChildren(); return; }
+  if (page) {
+    const k = Math.min(200 / w, 175 / h);
+    box.className = 'roll-preview page-mode';
+    box.style.width = Math.max(24, Math.round(w * k)) + 'px';
+    box.style.height = Math.max(24, Math.round(h * k)) + 'px';
+    const sheet = document.createElement('div');
+    sheet.className = 'sticker';
+    sheet.style.width = '100%'; sheet.style.height = '100%';
+    sheet.textContent = paper.toUpperCase();
+    box.replaceChildren(sheet);
+    $('paper-size').textContent = `${w} × ${h} mm ${paper.toUpperCase()}`;
+    return;
+  }
+  // Real 2-row thermal roll preview showing the liner, rounded stickers, and proportional horizontal/vertical gaps.
+  const rowsToShow = 2;
+  const linerPad = 2;
+  const totalRollW = totalW + linerPad * 2;
+  const totalRollH = singleH * rowsToShow + (continuous ? 0 : gapY) + linerPad * 2;
+  const k = Math.min(232 / totalRollW, 180 / totalRollH);
+  const sw = Math.max(14, Math.round(singleW * k));
+  const sh = Math.max(14, Math.round(singleH * k));
+  const gxPx = cols > 1 ? Math.max(gapX > 0 ? 4 : 1, Math.round(gapX * k)) : 0;
+  const gyPx = continuous ? 0 : Math.max(gapY > 0 ? 5 : 1, Math.round(gapY * k));
+  const padPx = Math.max(4, Math.round(linerPad * k));
+  box.className = 'roll-preview' + (continuous ? ' continuous' : '');
+  box.style.width = (sw * cols + gxPx * (cols - 1) + padPx * 2) + 'px';
+  box.style.height = 'auto';
+  box.style.padding = padPx + 'px';
+  const frag = document.createDocumentFragment();
+  for (let r = 0; r < rowsToShow; r++) {
+    if (r > 0) {
+      const vg = document.createElement('div');
+      vg.className = continuous ? 'v-cut' : 'v-gap';
+      if (!continuous) {
+        vg.style.height = Math.max(gyPx, 12) + 'px';
+        vg.textContent = `↕ ${mm(gapY)}mm`;
+      }
+      frag.appendChild(vg);
+    }
+    const rowEl = document.createElement('div');
+    rowEl.className = 'roll-row';
+    for (let c = 0; c < cols; c++) {
+      if (c > 0) {
+        const hg = document.createElement('div');
+        hg.className = 'h-gap';
+        hg.style.width = Math.max(gxPx, 6) + 'px';
+        if (r === 0) hg.title = `فاصله افقی ${mm(gapX)}mm`;
+        rowEl.appendChild(hg);
+      }
+      const st = document.createElement('div');
+      st.className = 'sticker';
+      st.style.width = sw + 'px';
+      st.style.height = sh + 'px';
+      if (r === 0) {
+        const lbl = document.createElement('span');
+        lbl.textContent = cols > 1 ? `#${fa(c + 1)}` : `${mm(singleW)}×${mm(singleH)}`;
+        st.appendChild(lbl);
+      }
+      rowEl.appendChild(st);
+    }
+    frag.appendChild(rowEl);
+  }
+  box.replaceChildren(frag);
+  $('paper-size').textContent = (cols > 1 ? `${singleW}×${singleH} ×${cols} = ${totalW}mm · افقی ${gapX}mm` : `${singleW} × ${singleH} mm`) + (continuous ? ' · پیوسته' : ` · عمودی ${gapY}mm`);
 }
 for (const id of ['in-width', 'in-height', 'in-gap', 'in-gapx']) $(id).addEventListener('input', updatePreview);
 for (const id of ['in-paper', 'in-media', 'in-source', 'in-columns']) $(id).addEventListener('change', updatePreview);

@@ -22,31 +22,37 @@ public static class TestLabel
     public static int Dots(double mm, int dpi) => (int)Math.Round(mm / 25.4 * dpi, MidpointRounding.AwayFromZero);
 
     /// <summary>Printed at a slow speed (TSPL SPEED 3, ZPL ^PR2) for the sharpest edges; darkness stays the printer's own calibrated value.
-    /// When <paramref name="columns"/> &gt; 1 (multi-up roll), draws one calibration frame per column across the full roll width.</summary>
+    /// Prints centered text on every column across the roll with no outer border box.</summary>
     public static byte[] Build(string language, int dpi, double widthMm, double heightMm, double gapMm = MediaRules.DefaultGapMm, int columns = 1, double gapXMm = MediaRules.DefaultGapMm)
     {
         var c = CultureInfo.InvariantCulture;
         int cols = Math.Clamp(columns, 1, 6);
         double gx = cols > 1 ? Math.Max(0, gapXMm) : 0;
         double totalWidthMm = Math.Round(widthMm * cols + gx * (cols - 1), 2);
-        int totalW = Dots(totalWidthMm, dpi), w = Dots(widthMm, dpi), h = Dots(heightMm, dpi), inset = Math.Max(4, dpi / 50), line = Math.Max(2, dpi / 100);
-        var size = cols > 1
-            ? string.Format(c, "{0:0.#}x{1:0.#} x{2} {3}dpi", widthMm, heightMm, cols, dpi)
+        int totalW = Dots(totalWidthMm, dpi), w = Dots(widthMm, dpi), h = Dots(heightMm, dpi), inset = Math.Max(8, dpi / 25);
+        const string title = "FLOW PRINT TEST";
+        string Line2(int col) => cols > 1
+            ? string.Format(c, "{0:0.#}x{1:0.#} #{2}/{3} {4}dpi", widthMm, heightMm, col + 1, cols, dpi)
             : string.Format(c, "{0:0.#}x{1:0.#} mm {2}dpi", widthMm, heightMm, dpi);
-        // Text must stay inside the frame on narrow labels (a 30 mm label is 240 dots): pick the largest font whose line fits.
-        int room = w - 6 * inset;
+        // Pick the largest font whose line fits cleanly inside the sticker width with comfortable margins.
+        int room = w - 2 * inset;
         string Font(int chars) => room >= chars * 16 ? "3" : room >= chars * 12 ? "2" : "1";
-        int zh = Math.Max(10, Math.Min(dpi / 8, (int)(room / (15 * 0.62)))), zs = Math.Max(8, Math.Min(dpi / 10, (int)(room / (size.Length * 0.62))));
+        static int CharW(string f) => f == "3" ? 16 : f == "2" ? 12 : 8;
+        static int CharH(string f) => f == "3" ? 24 : f == "2" ? 20 : 12;
+        int zh = Math.Max(12, Math.Min(dpi / 8, (int)(room / (title.Length * 0.62))));
+        int zs = Math.Max(10, Math.Min(dpi / 10, (int)(room / (Line2(0).Length * 0.62))));
         var sb = new StringBuilder();
         if (language == "zpl")
         {
             sb.Append(c, $"^XA^MN{(gapMm <= 0 ? 'N' : 'Y')}^PW{totalW}^LL{h}^LH0,0^PR2");
+            bool show2 = h > dpi / 2;
+            int totalH = zh + (show2 ? inset + zs : 0);
+            int y1 = Math.Max(inset, (h - totalH) / 2);
             for (int col = 0; col < cols; col++)
             {
                 int ox = Dots(col * (widthMm + gx), dpi);
-                sb.Append(c, $"^FO{ox + inset},{inset}^GB{w - 2 * inset},{h - 2 * inset},{line}^FS");
-                sb.Append(c, $"^FO{ox + inset * 3},{inset * 3}^A0N,{zh},{zh}^FDFLOW PRINT TEST^FS");
-                if (h > dpi / 2) sb.Append(c, $"^FO{ox + inset * 3},{inset * 3 + zh + inset}^A0N,{zs},{zs}^FD{size}^FS");
+                sb.Append(c, $"^FO{ox + inset},{y1}^A0N,{zh},{zh}^FB{Math.Max(1, w - 2 * inset)},1,0,C^FD{title}^FS");
+                if (show2) sb.Append(c, $"^FO{ox + inset},{y1 + zh + inset}^A0N,{zs},{zs}^FB{Math.Max(1, w - 2 * inset)},1,0,C^FD{Line2(col)}^FS");
             }
             sb.Append("^PQ1^XZ\n");
         }
@@ -55,13 +61,23 @@ public static class TestLabel
             sb.Append(c, $"SIZE {totalWidthMm:0.##} mm,{heightMm:0.##} mm\r\nGAP {Math.Max(0, gapMm):0.##} mm,0 mm\r\nSPEED 3\r\nOFFSET 0 mm\r\nREFERENCE 0,0\r\nSHIFT 0\r\nSET TEAR ON\r\nDIRECTION 1,0\r\n");
             if (gapMm > 0) sb.Append("HOME\r\n");
             sb.Append("CLS\r\n");
-            string big = Font(15), small = Font(size.Length);
+            string big = Font(title.Length), small = Font(Line2(0).Length);
+            bool show2 = h > dpi / 2;
+            int bigH = CharH(big), smallH = CharH(small);
+            int totalH = bigH + (show2 ? inset + smallH : 0);
+            int y1 = Math.Max(inset, (h - totalH) / 2);
+            int y2 = y1 + bigH + inset;
             for (int col = 0; col < cols; col++)
             {
                 int ox = Dots(col * (widthMm + gx), dpi);
-                sb.Append(c, $"BOX {ox + inset},{inset},{ox + w - inset},{h - inset},{line}\r\n");
-                sb.Append(c, $"TEXT {ox + inset * 3},{inset * 3},\"{big}\",0,1,1,\"FLOW PRINT TEST\"\r\n");
-                if (h > dpi / 2) sb.Append(c, $"TEXT {ox + inset * 3},{inset * 3 + (big == "3" ? 24 : big == "2" ? 20 : 12) + inset},\"{small}\",0,1,1,\"{size}\"\r\n");
+                int x1 = ox + Math.Max(inset, (w - title.Length * CharW(big)) / 2);
+                sb.Append(c, $"TEXT {x1},{y1},\"{big}\",0,1,1,\"{title}\"\r\n");
+                if (show2)
+                {
+                    var l2 = Line2(col);
+                    int x2 = ox + Math.Max(inset, (w - l2.Length * CharW(small)) / 2);
+                    sb.Append(c, $"TEXT {x2},{y2},\"{small}\",0,1,1,\"{l2}\"\r\n");
+                }
             }
             sb.Append("PRINT 1,1\r\n");
         }
