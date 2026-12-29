@@ -143,8 +143,10 @@ internal sealed class WindowsPlatform : IPlatform
         psi.ArgumentList.Add("--disable-translate");
         psi.ArgumentList.Add("--disable-infobars");
         psi.ArgumentList.Add("--disable-extensions");
-        psi.ArgumentList.Add("--window-size=800,600");
-        Process.Start(psi);
+        psi.ArgumentList.Add($"--window-size={PanelWindow.Width},{PanelWindow.Height}");
+        var existing = PanelWindow.VisiblePanels();
+        using var launch = Process.Start(psi);
+        if (launch != null) PanelWindow.FitNewPanel(existing);
     }
 
     private static string? FindBrowser()

@@ -21,7 +21,7 @@ header.top{display:flex;align-items:center;gap:14px;padding:10px 20px;background
 .top .when span{font-size:12px}.top .when b{padding-inline-start:12px;border-inline-start:1px solid currentColor;font-size:19px;font-variant-numeric:tabular-nums;letter-spacing:.4px}
 .org[hidden]{display:none}
 
-main{max-width:1120px;margin:0 auto;padding:14px 16px;display:grid;gap:12px}
+main{width:100%;margin:0;padding:14px 16px;display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
 .panel[hidden]{display:none}.panel{display:grid;gap:12px}
 
@@ -155,7 +155,12 @@ input,select,.btn,.btn.small{font-size:12.5px;border-radius:5px;padding:5px 10px
 #report-device{margin-inline-start:auto;font:12px "Segoe UI";color:var(--muted);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .filters{display:grid;grid-template-columns:minmax(130px,1fr) 110px 138px 39px;gap:9px;margin-bottom:12px}
 #reload{font:20px/1 "Segoe UI";color:var(--accent)}
-.report-scroll{overflow:auto;max-height:max(170px,calc(100dvh - 278px));border:1px solid var(--line);border-radius:6px}
+/* Give the report the space left by the bars, filters and optional status messages. */
+body:has(#panel-control:not([hidden])){display:flex;flex-direction:column;height:100dvh;padding-bottom:0}
+body:has(#panel-control:not([hidden])) header.top{flex:none}
+body:has(#panel-control:not([hidden])) footer.bar{position:static;flex:none}
+main:has(#panel-control:not([hidden])),#panel-control:not([hidden]),#card-jobs{display:flex;flex-direction:column;flex:1 0 auto}
+.report-scroll{overflow:auto;flex:1 0 130px;height:0;border:1px solid var(--line);border-radius:6px}
 .report{width:100%;border-collapse:separate;border-spacing:0;text-align:start;font-size:12px;white-space:nowrap;user-select:text}
 .report th,.report td{text-align:right;padding:4px 10px;height:32px}
 .report th{position:sticky;top:0;background:var(--soft);color:var(--muted);z-index:1}
@@ -175,7 +180,9 @@ input,select,.btn,.btn.small{font-size:12.5px;border-radius:5px;padding:5px 10px
 .report-bottom{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 #summary{margin-inline-end:auto;font-size:12px}
 #btn-clear:not(:disabled){color:var(--red)}
-.empty{padding:54px 0}
+.report-scroll:has(#no-jobs:not([hidden])){display:flex;flex-direction:column}
+#no-jobs:not([hidden]){flex:1;display:grid;place-items:center}
+
 footer.bar{padding:5px 14px;background:var(--chrome);box-shadow:none}
 .bar .pill,.bar .bar-q,.bar .btn{border:none;background:none;font-size:12px;padding:3px 5px}
 .h-gap{display:grid;place-content:center;font:bold 10px "Segoe UI";white-space:nowrap;position:relative;z-index:1;color:var(--ink);text-shadow:0 0 3px var(--card)}
