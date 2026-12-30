@@ -20,7 +20,7 @@ internal static class Program
     private static int Main(string[] args) => UiHost.Run(args);
 #else
     private const string Help = """
-        Flow Print (LabelPrinterAgent.exe) — label print agent
+        Flow Printer (LabelPrinterAgent.exe) — label print agent
 
           version                         show the version
           status                          pairing, printer, journal and autostart state

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فلو پرینت — Flow Print</title>
+<title>فلو پرینتر — Flow Printer</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="stylesheet" href="/app.css">
@@ -12,7 +12,7 @@
 <body>
 <header class="top">
   <img class="logo" src="/icon.png" alt="" width="28" height="28">
-  <div class="brandbox"><h1 dir="ltr">Flow Print</h1><span id="version" class="muted small"></span></div>
+  <div class="brandbox"><h1 dir="ltr">Flow Printer</h1><span id="version" class="muted small"></span></div>
   <span id="org" class="org" title="مجموعه‌ای که این کامپیوتر به آن وصل است" hidden><span class="dot"></span><span id="org-name"></span></span>
   <div class="when" aria-label="تاریخ و ساعت"><span id="today"></span><b id="clock" dir="ltr"></b></div>
 </header>
@@ -74,13 +74,13 @@
               <summary>تنظیمات اندازه برای چاپ آزمایشی اولیه <span class="muted small">(در چاپ واقعی از فلو استودیو می‌آید)</span></summary>
               <div class="row four">
                 <label>نوع رول <select id="in-media"><option value="gap">با فاصله</option><option value="continuous">پیوسته</option></select></label>
-                <label>عرض هر برچسب (mm) <input id="in-width" type="number" min="10" max="200" step="0.1" value="51" required></label>
-                <label>ارتفاع (mm) <input id="in-height" type="number" min="5" max="1000" step="0.1" value="30" required></label>
-                <label id="gap-field">فاصله عمودی (mm) <input id="in-gap" type="number" min="0.5" max="30" step="0.1" value="2" required></label>
+                <label>عرض هر برچسب (mm) <input id="in-width" type="number" inputmode="numeric" min="10" max="200" step="1" value="51" required></label>
+                <label>ارتفاع (mm) <input id="in-height" type="number" inputmode="numeric" min="5" max="1000" step="1" value="30" required></label>
+                <label id="gap-field">فاصله عمودی (mm) <input id="in-gap" type="number" inputmode="numeric" min="0" max="30" step="1" value="2" required></label>
               </div>
               <div class="row three">
                 <label>تعداد ردیف (ستون در عرض رول) <select id="in-columns"><option value="1">تک‌ردیفه (۱ برچسب)</option><option value="2">دو ردیفه (۲ برچسب کنار هم)</option><option value="3">سه ردیفه (۳ برچسب کنار هم)</option><option value="4">چهار ردیفه (۴ برچسب)</option></select></label>
-                <label id="gapx-field">فاصله افقی بین ردیف‌ها (mm) <input id="in-gapx" type="number" min="0" max="30" step="0.1" value="2"></label>
+                <label id="gapx-field">فاصله افقی بین ردیف‌ها (mm) <input id="in-gapx" type="number" inputmode="numeric" min="0" max="30" step="1" value="2"></label>
                 <label>منبع اندازه <select id="in-source"><option value="studio">خودکار از فلو استودیو (پیشنهادی)</option><option value="fixed">ثابت (قفل روی همین اندازه)</option></select></label>
               </div>
               <p id="media-note" class="hint"></p>

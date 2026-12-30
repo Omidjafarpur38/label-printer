@@ -14,9 +14,9 @@
 
 [Setup]
 AppId={{6C0B3A6E-5B7D-4B43-9D1F-0E3A7C2D9A51}
-AppName=Flow Print
+AppName=Flow Printer
 AppVersion={#AppVersion}
-AppVerName=Flow Print {#AppVersion}
+AppVerName=Flow Printer {#AppVersion}
 AppPublisher=Omid Jafarpour
 DefaultDirName={localappdata}\Programs\LabelPrinterAgent
 DisableProgramGroupPage=yes
@@ -30,20 +30,20 @@ OutputBaseFilename=LabelPrinterAgent-{#AppVersion}-win-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName=Flow Print {#AppVersion}
+UninstallDisplayName=Flow Printer {#AppVersion}
 InfoBeforeFile=..\docs\installer-notice.txt
 CloseApplications=no
 SetupLogging=yes
 SetupIconFile=..\src\LabelPrinter.Agent\app.ico
 WizardSmallImageFile=wizard-small.bmp
 VersionInfoCompany=Flow Poshak
-VersionInfoProductName=Flow Print
-VersionInfoDescription=Flow Print setup
+VersionInfoProductName=Flow Printer
+VersionInfoDescription=Flow Printer setup
 VersionInfoCopyright=Copyright (c) Omid Jafarpour. All rights reserved.
 UninstallDisplayIcon={app}\LabelPrinterAgentBg.exe
 
 [Tasks]
-Name: "autostart"; Description: "Start Flow Print automatically when Windows starts (no window; recommended)"
+Name: "autostart"; Description: "Start Flow Printer automatically when Windows starts (no window; recommended)"
 Name: "desktopicon"; Description: "Create a desktop icon"
 
 [Languages]
@@ -59,17 +59,19 @@ Source: "..\docs\installer-notice.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Flow Print\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"
-Name: "{autodesktop}\Flow Print"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Print control window"; Tasks: desktopicon
-Name: "{autoprograms}\Flow Print\Setup guide"; Filename: "{app}\setup-guide.md"
-Name: "{autoprograms}\Flow Print\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
+Name: "{autoprograms}\Flow Printer\Flow Printer"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Printer control window"
+Name: "{autodesktop}\Flow Printer"; Filename: "{app}\LabelPrinterAgentBg.exe"; Comment: "Open the Flow Printer control window"; Tasks: desktopicon
+Name: "{autoprograms}\Flow Printer\Setup guide"; Filename: "{app}\setup-guide.md"
+Name: "{autoprograms}\Flow Printer\Command prompt here"; Filename: "{cmd}"; Parameters: "/K ""cd /d ""{app}"" && LabelPrinterAgent.exe status"""; WorkingDir: "{app}"
 
 [InstallDelete]
-; Display-name migration (Label Printer Agent -> Flow Print): remove only the OLD Start-menu folder and desktop icon of
+; Display-name migration (Label Printer Agent / Flow Print -> Flow Printer): remove only the OLD Start-menu folder and desktop icon of
 ; this same AppId, so an upgrade leaves exactly one set of shortcuts. Never touches the data directory or the Run value.
 Type: filesandordirs; Name: "{autoprograms}\Label Printer Agent (experimental)"
 Type: filesandordirs; Name: "{autoprograms}\Flow Print (experimental)"
+Type: filesandordirs; Name: "{autoprograms}\Flow Print"
 Type: files; Name: "{autodesktop}\Label Printer Agent.lnk"
+Type: files; Name: "{autodesktop}\Flow Print.lnk"
 
 [Registry]
 ; Autostart is an explicit installer choice (checked by default). It is written only on a FRESH install, so an
@@ -78,7 +80,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Opens the control window after an interactive install. Silent installs never start anything.
-Filename: "{app}\LabelPrinterAgentBg.exe"; Description: "Open Flow Print now"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\LabelPrinterAgentBg.exe"; Description: "Open Flow Printer now"; Flags: postinstall nowait skipifsilent
 
 ; Self-update (started by the program with /UPDATE=1 after the user pressed "install"): open the window again so
 ; the person who was watching it sees the new version. A normal silent install never starts anything.
